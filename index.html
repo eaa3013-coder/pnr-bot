@@ -138,66 +138,82 @@ function nowStamp() {
 }
 
 function mkItems(names) {
-  return names.map(n => ({ name: n, done: false, comment: "", by: "", at: "" }));
+  return names.map(n => ({ name: n, done: false, comment: '', by: '', at: '' }));
 }
 
 const std12 = [
-  "МПТ-1-R3 (1 шт.)", "ЭДУ-ПТ (1 шт.)", "ИП212-141М (3 шт.)",
-  "УДП513-10 (1 шт.)", "ИО102-26 (1 шт.)", "ОПОП 1-8-05 (АО) (1 шт.)",
-  "ОПОП 1-8-20 (ГУ) (1 шт.)", "ОПОП 1-8-19 (НВ) (1 шт.)",
-  "ОПОП 124-R3 (1 шт.)", "МГП-ULT", "СДУ (кабель 2)", "УПН (4 шт.)"
+  "МПТ-1-R3 (1 шт.)", "ЭДУ-ПТ (1 шт.)", "ИП212-141М (3 шт.)", "УДП513-10 (1 шт.)",
+  "ИО102-26 (1 шт.)", "ОПОП 1-8-05 (АО) (1 шт.)", "ОПОП 1-8-20 (ГУ) (1 шт.)",
+  "ОПОП 1-8-19 (НВ) (1 шт.)", "ОПОП 124-R3 (1 шт.)", "МГП-ULT (1 шт.)",
+  "СДУ (кабель/подключение)", "УПН (4 шт.)"
 ];
 
-const defaultRooms = [
-  { id: "П9.2.2", sec: "ЭС-4", locked: false, lastBy: "", lastAt: "", items: mkItems(["2ОП (1 шт.)", "ИВЭПР 24", "АМ-4-R3", "АМ-1 (уточнить питание)"]) },
-  { id: "П9.2.5", sec: "ЭС-4", locked: false, lastBy: "", lastAt: "", items: mkItems(std12) },
-  { id: "П8.2.11", sec: "ЭС-4", locked: false, lastBy: "", lastAt: "", items: mkItems(std12) },
-  { id: "П8.2.1", sec: "ЭС-4", locked: false, lastBy: "", lastAt: "", items: mkItems(std12) },
-  { id: "П8.2.5", sec: "ЭС-4", locked: false, lastBy: "", lastAt: "", items: mkItems(std12) },
-  { id: "П8.2.6", sec: "ЭС-4", locked: false, lastBy: "", lastAt: "", items: mkItems(std12) },
-  { id: "П8.2.10", sec: "ЭС-4.1", locked: false, lastBy: "", lastAt: "", items: mkItems(["Основной комплект оборудования", "УПН (4 шт.)"]) },
-  { id: "П7.2.6 (ИВЭПР)", sec: "ЭС-3", locked: false, lastBy: "", lastAt: "", items: mkItems(["ИВЭПР 24", "АМ-4-R3"]) },
-  { id: "П7.2.11 (П7.2.16)", sec: "ЭС-3", locked: false, lastBy: "", lastAt: "", items: mkItems(["УДП513-10", "ОПОП 1-8-05 (АО) (1 шт.)", "ОПОП 1-8-19 (НВ) (1 шт.)", "УПН (4 шт.)"]) },
-  { id: "П7.2.10", sec: "ЭС-3", locked: false, lastBy: "", lastAt: "", items: mkItems(["УДП513-10", "ОПОП 1-8-05 (АО) (1 шт.)", "ОПОП 1-8-19 (НВ) (1 шт.)", "УПН (4 шт.)"]) },
-  { id: "П7.2.9", sec: "ЭС-3", locked: false, lastBy: "", lastAt: "", items: mkItems(["УДП513-10 (1 шт.)", "ОПОП 1-8-05 (АО) (1 шт.)", "ОПОП 1-8-19 (НВ) (1 шт.)", "УПН (4 шт.)"]) },
-  { id: "П6.2.2 (ИВЭПР)", sec: "ЭС-2.1", locked: false, lastBy: "", lastAt: "", items: mkItems(["ИВЭПР 24 (1 шт.)", "АМ-4-R3 (1 шт.)"]) },
-  { id: "П6.2.3", sec: "ЭС-2.1", locked: false, lastBy: "", lastAt: "", items: mkItems(std12) },
-  { id: "П6.2.4", sec: "ЭС-2.1", locked: false, lastBy: "", lastAt: "", items: mkItems(std12) },
-  { id: "П6.2.6", sec: "ЭС-2.1", locked: false, lastBy: "", lastAt: "", items: mkItems(std12) },
-  { id: "П6.2.11", sec: "ЭС-2", locked: false, lastBy: "", lastAt: "", items: mkItems(std12) },
-  { id: "П6.2.12", sec: "ЭС-2", locked: false, lastBy: "", lastAt: "", items: mkItems(["Основной комплект оборудования", "УПН (4 шт.)"]) },
-  { id: "П6.2.13", sec: "ЭС-2", locked: false, lastBy: "", lastAt: "", items: mkItems([
-    "МПТ-1-R3 (1 шт.)", "ЭДУ-ПТ (1 шт.)", "ИП212-141М (3 шт.)",
-    "УДП513-10 (2 шт.)", "ИО102-26 (2 шт.)", "ОПОП 1-8-05 (АО) (2 шт.)",
-    "ОПОП 1-8-20 (ГУ) (2 шт.)", "ОПОП 1-8-19 (НВ) (2 шт.)",
-    "ОПОП 124-R3 (1 шт.)", "МГП-ULT", "СДУ (кабель 2)", "УПН (7 шт.)"
-  ])},
-  { id: "П8.2.2", sec: "ЭС-2", locked: false, lastBy: "", lastAt: "", items: mkItems(std12) },
-  { id: "П5.2.24 (ИВЭПР)", sec: "ЭС-2", locked: false, lastBy: "", lastAt: "", items: mkItems(["ИВЭПР 24 (1 шт.)", "АМ-4-R3 (1 шт.)"]) },
-  { id: "П6.2.1", sec: "ЭС-1.1", locked: false, lastBy: "", lastAt: "", items: mkItems(std12) },
-  { id: "П5.2.1", sec: "ЭС-1", locked: false, lastBy: "", lastAt: "", items: mkItems(std12) },
-  { id: "П5.2.3", sec: "ЭС-1", locked: false, lastBy: "", lastAt: "", items: mkItems(std12) },
-  { id: "П5.2.19", sec: "ЭС-1", locked: false, lastBy: "", lastAt: "", items: mkItems(std12) },
-  { id: "П5.2.5", sec: "ЭС-1", locked: false, lastBy: "", lastAt: "", items: mkItems(std12) },
-  { id: "П5.2.6", sec: "ЭС-1", locked: false, lastBy: "", lastAt: "", items: mkItems(std12) },
-  { id: "П10.2.6 (ИВЭПР)", sec: "ЭС-5", locked: false, lastBy: "", lastAt: "", items: mkItems(["ИВЭПР 24 (1 шт.)", "АМ-4-R3 (1 шт.)"]) },
-  { id: "П10.2.7", sec: "ЭС-5", locked: false, lastBy: "", lastAt: "", items: mkItems(["МГП-ULT", "УПН (4 шт.)"]) },
-  { id: "П10.2.4", sec: "ЭС-5", locked: false, lastBy: "", lastAt: "", items: mkItems(["МГП-ULT", "УПН (4 шт.)"]) },
-  { id: "П10.2.3", sec: "ЭС-5", locked: false, lastBy: "", lastAt: "", items: mkItems(std12) },
-  { id: "П10.2.2", sec: "ЭС-5", locked: false, lastBy: "", lastAt: "", items: mkItems(["Основной комплект оборудования", "УПН (4 шт.)"]) },
-  { id: "П10.2.1", sec: "ЭС-5", locked: false, lastBy: "", lastAt: "", items: mkItems(["Основной комплект оборудования", "УПН (4 шт.)"]) },
-  { id: "П10.2.13", sec: "ЭС-5", locked: false, lastBy: "", lastAt: "", items: mkItems(std12) }
+const p6213_items = [
+  "МПТ-1-R3 (1 шт.)", "ЭДУ-ПТ (1 шт.)", "ИП212-141М (3 шт.)", "УДП513-10 (2 шт.)",
+  "ИО102-26 (2 шт.)", "ОПОП 1-8-05 (АО) (2 шт.)", "ОПОП 1-8-20 (ГУ) (2 шт.)",
+  "ОПОП 1-8-19 (НВ) (2 шт.)", "ОПОП 124-R3 (1 шт.)", "МГП-ULT (1 шт.)",
+  "СДУ (кабель/подключение)", "УПН (7 шт.)"
 ];
 
-let rooms = JSON.parse(localStorage.getItem('pnr_river_comments_v4')) || defaultRooms;
+const ivepr_items = ["ИВЭПР 24 (1 шт.)", "АМ-4-R3 (1 шт.)"];
+const es3_items = ["УДП513-10 (1 шт.)", "ОПОП 1-8-05 (АО) (1 шт.)", "ОПОП 1-8-19 (НВ) (1 шт.)", "УПН (4 шт.)"];
+
+const rawRooms = [
+  { id: "П9.2.2", sec: "ЭС-4", items: ["2ОП (1 шт.)", "ИВЭПР 24 (1 шт.)", "АМ-4-R3 (1 шт.)", "АМ-1 (1 шт.)"] },
+  { id: "П9.2.5", sec: "ЭС-4", items: std12 },
+  { id: "П8.2.11", sec: "ЭС-4", items: std12 },
+  { id: "П8.2.1", sec: "ЭС-4", items: std12 },
+  { id: "П8.2.5", sec: "ЭС-4", items: std12 },
+  { id: "П8.2.6", sec: "ЭС-4", items: std12 },
+  { id: "П8.2.10", sec: "ЭС-4.1", items: std12 },
+  { id: "П7.2.6 (ИВЭПР)", sec: "ЭС-3", items: ivepr_items },
+  { id: "П7.2.11 (П7.2.16)", sec: "ЭС-3", items: es3_items },
+  { id: "П7.2.10", sec: "ЭС-3", items: es3_items },
+  { id: "П7.2.9", sec: "ЭС-3", items: es3_items },
+  { id: "П6.2.2 (ИВЭПР)", sec: "ЭС-2.1", items: ivepr_items },
+  { id: "П6.2.3", sec: "ЭС-2.1", items: std12 },
+  { id: "П6.2.4", sec: "ЭС-2.1", items: std12 },
+  { id: "П6.2.6", sec: "ЭС-2.1", items: std12 },
+  { id: "П6.2.11", sec: "ЭС-2", items: std12 },
+  { id: "П6.2.12", sec: "ЭС-2", items: std12 },
+  { id: "П6.2.13", sec: "ЭС-2", items: p6213_items },
+  { id: "П8.2.2", sec: "ЭС-2", items: std12 },
+  { id: "П5.2.24 (ИВЭПР)", sec: "ЭС-2", items: ivepr_items },
+  { id: "П6.2.1", sec: "ЭС-1.1", items: std12 },
+  { id: "П5.2.1", sec: "ЭС-1", items: std12 },
+  { id: "П5.2.3", sec: "ЭС-1", items: std12 },
+  { id: "П5.2.19", sec: "ЭС-1", items: std12 },
+  { id: "П5.2.5", sec: "ЭС-1", items: std12 },
+  { id: "П5.2.6", sec: "ЭС-1", items: std12 },
+  { id: "П10.2.6 (ИВЭПР)", sec: "ЭС-5", items: ivepr_items },
+  { id: "П10.2.7", sec: "ЭС-5", items: std12 },
+  { id: "П10.2.4", sec: "ЭС-5", items: std12 },
+  { id: "П10.2.3", sec: "ЭС-5", items: std12 },
+  { id: "П10.2.2", sec: "ЭС-5", items: std12 },
+  { id: "П10.2.1", sec: "ЭС-5", items: std12 },
+  { id: "П10.2.13", sec: "ЭС-5", items: std12 }
+];
+
+const STORAGE_KEY = 'pnr_river_v5';
+let rooms = JSON.parse(localStorage.getItem(STORAGE_KEY));
+if (!rooms || !Array.isArray(rooms) || rooms.length === 0) {
+  rooms = rawRooms.map(r => ({
+    id: r.id,
+    sec: r.sec,
+    locked: false,
+    lastBy: '',
+    lastAt: '',
+    items: mkItems(r.items)
+  }));
+}
 let currentIdx = null;
 
 function save() {
-  localStorage.setItem('pnr_river_comments_v4', JSON.stringify(rooms));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(rooms));
 }
 
 function escapeHtml(str) {
-  return String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 function renderList() {
@@ -212,11 +228,11 @@ function renderList() {
     const total = r.items.length;
     const isComplete = !r.locked && doneItems === total;
     const pct = Math.round((doneItems / total) * 100);
-    const commentsCount = r.items.filter(i => i.comment && i.comment.trim()).length;
+    const notesCount = r.items.filter(i => i.comment && i.comment.trim()).length;
 
     if (r.locked) lockCount++;
     else if (isComplete) doneCount++;
-    else partCount++;
+    else if (doneItems > 0) partCount++;
 
     if (r.sec !== lastSec) {
       const h = document.createElement('div');
@@ -233,13 +249,14 @@ function renderList() {
     const fire = isComplete ? '🔥 ' : (r.locked ? '🔒 ' : '');
     const badgeClass = isComplete ? 'badge done' : (r.locked ? 'badge locked' : 'badge');
     const badgeText = r.locked ? 'Нет доступа' : `${pct}% (${doneItems}/${total})`;
-    const noteHtml = commentsCount ? `<div class="room-note-badge">💬 Комментариев: ${commentsCount}</div>` : '';
-    const metaHtml = r.lastBy ? `<div class="room-meta">👤 Изменил: ${escapeHtml(r.lastBy)} (${r.lastAt})</div>` : '';
+    const subText = isComplete ? 'ПНР выполнены (100%)' : (r.locked ? 'Доступ закрыт' : (doneItems === 0 ? 'Не начато (0%)' : `Осталось позиций: ${total - doneItems}`));
+    const metaHtml = r.lastBy ? `<div class="room-meta">Изм.: ${escapeHtml(r.lastBy)} (${escapeHtml(r.lastAt)})</div>` : '';
+    const noteHtml = notesCount > 0 ? `<div class="room-note-badge">💬 Комментариев: ${notesCount}</div>` : '';
 
     card.innerHTML = `
       <div>
-        <div class="room-name">${fire}${r.id}</div>
-        <div class="room-sub">${isComplete ? 'ПНР выполнены' : (r.locked ? 'Доступ закрыт' : 'Осталось проверить: ' + (total - doneItems))}</div>
+        <div class="room-name">${fire}${escapeHtml(r.id)}</div>
+        <div class="room-sub">${subText}</div>
         ${noteHtml}
         ${metaHtml}
       </div>
@@ -258,6 +275,7 @@ function openRoom(idx) {
   document.getElementById('list-view').style.display = 'none';
   document.getElementById('report-view').style.display = 'none';
   document.getElementById('detail-view').style.display = 'block';
+  window.scrollTo(0, 0);
   renderDetail();
 }
 
@@ -268,7 +286,7 @@ function renderDetail() {
   document.getElementById('detail-title').textContent = (isComplete ? '🔥 ' : '') + r.id;
 
   const metaEl = document.getElementById('detail-meta');
-  metaEl.textContent = r.lastBy ? `Последнее изменение: ${r.lastBy} (${r.lastAt})` : 'Изменений пока не вносилось';
+  metaEl.textContent = r.lastBy ? `Последнее изменение: ${r.lastBy} в ${r.lastAt}` : 'Изменений пока не вносилось';
 
   const lockBtn = document.getElementById('lock-btn');
   lockBtn.textContent = r.locked ? '🔓 Открыть доступ в помещение' : '🔒 Отметить: Нет доступа в помещение';
@@ -279,57 +297,65 @@ function renderDetail() {
   r.items.forEach((item, iIdx) => {
     const card = document.createElement('div');
     card.className = 'item-card';
-    const authorHtml = item.by ? `<span class="item-author" id="auth-${iIdx}">👤 ${escapeHtml(item.by)} • ${item.at}</span>` : `<span class="item-author" id="auth-${iIdx}"></span>`;
 
-    card.innerHTML = `
-      <label class="item-top">
-        <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleItem(${iIdx})">
-        <div class="item-info">
-          <span class="item-title" style="${item.done ? 'text-decoration:line-through;opacity:0.6;' : ''}">${escapeHtml(item.name)}</span>
-          ${authorHtml}
-        </div>
-      </label>
-      <input type="text" class="comment-input" placeholder="Комментарий (сломано, не смонтировано, нет связи...)" value="${escapeHtml(item.comment)}" oninput="updateComment(${iIdx}, this.value)">
+    const top = document.createElement('label');
+    top.className = 'item-top';
+    const authorHtml = item.by ? `<span class="item-author">Отметил: ${escapeHtml(item.by)} (${escapeHtml(item.at)})</span>` : '';
+    top.innerHTML = `
+      <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleItem(${iIdx})">
+      <div class="item-info">
+        <span class="item-title" style="${item.done ? 'text-decoration:line-through;opacity:0.65;' : ''}">${escapeHtml(item.name)}</span>
+        ${authorHtml}
+      </div>
     `;
+
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'comment-input';
+    input.placeholder = 'Комментарий (сломано, не смонтировано, нет связи...)';
+    input.value = item.comment || '';
+    input.onchange = (e) => updateComment(iIdx, e.target.value);
+
+    card.appendChild(top);
+    card.appendChild(input);
     container.appendChild(card);
   });
 }
 
 function toggleItem(iIdx) {
-  const who = getOperatorName();
-  const when = nowStamp();
-  const item = rooms[currentIdx].items[iIdx];
-  item.done = !item.done;
-  item.by = who;
-  item.at = when;
-  rooms[currentIdx].lastBy = who;
-  rooms[currentIdx].lastAt = when;
-  if (item.done) rooms[currentIdx].locked = false;
+  const user = getOperatorName();
+  const stamp = nowStamp();
+  const r = rooms[currentIdx];
+  r.items[iIdx].done = !r.items[iIdx].done;
+  r.items[iIdx].by = user;
+  r.items[iIdx].at = stamp;
+  if (r.items[iIdx].done) r.locked = false;
+  r.lastBy = user;
+  r.lastAt = stamp;
   save();
   renderDetail();
 }
 
 function updateComment(iIdx, val) {
-  const who = getOperatorName();
-  const when = nowStamp();
-  const item = rooms[currentIdx].items[iIdx];
-  item.comment = val;
-  item.by = who;
-  item.at = when;
-  rooms[currentIdx].lastBy = who;
-  rooms[currentIdx].lastAt = when;
+  const user = getOperatorName();
+  const stamp = nowStamp();
+  const r = rooms[currentIdx];
+  r.items[iIdx].comment = val.trim();
+  r.items[iIdx].by = user;
+  r.items[iIdx].at = stamp;
+  r.lastBy = user;
+  r.lastAt = stamp;
   save();
-  const authEl = document.getElementById(`auth-${iIdx}`);
-  if (authEl) authEl.textContent = `👤 ${who} • ${when}`;
-  document.getElementById('detail-meta').textContent = `Последнее изменение: ${who} (${when})`;
+  document.getElementById('detail-meta').textContent = `Последнее изменение: ${user} в ${stamp}`;
 }
 
 function toggleLock() {
-  const who = getOperatorName();
-  const when = nowStamp();
-  rooms[currentIdx].locked = !rooms[currentIdx].locked;
-  rooms[currentIdx].lastBy = who;
-  rooms[currentIdx].lastAt = when;
+  const user = getOperatorName();
+  const stamp = nowStamp();
+  const r = rooms[currentIdx];
+  r.locked = !r.locked;
+  r.lastBy = user;
+  r.lastAt = stamp;
   save();
   renderDetail();
 }
@@ -341,80 +367,62 @@ function showList() {
   renderList();
 }
 
-function getRoomCommentsSummary(r) {
-  return r.items
-    .filter(x => x.comment && x.comment.trim())
-    .map(x => `${x.name}: ${x.comment.trim()}`)
-    .join('; ');
-}
-
-function buildReportText() {
-  const total = rooms.length;
+function buildReportSummary() {
+  const d = new Date();
+  const dateStr = d.toLocaleDateString('ru-RU') + ' ' + d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+  const totalRooms = rooms.length;
   const doneList = [];
-  const partList = [];
-  const lockList = [];
-  const commentsAll = [];
-  let totalItems = 0;
-  let doneItemsAll = 0;
+  const inWorkList = [];
+  const notStartedList = [];
+  const lockedList = [];
+  const commentsBlock = [];
 
   rooms.forEach(r => {
-    const d = r.items.filter(x => x.done).length;
-    const t = r.items.length;
-    totalItems += t;
-    if (!r.locked) doneItemsAll += d;
-    const pct = Math.round((d / t) * 100);
-    const whoTag = r.lastBy ? ` [${r.lastBy}, ${r.lastAt}]` : '';
-    const comm = getRoomCommentsSummary(r);
+    const doneItems = r.items.filter(i => i.done).length;
+    const total = r.items.length;
+    const pct = Math.round((doneItems / total) * 100);
+    const who = r.lastBy ? ` [${r.lastBy}, ${r.lastAt}]` : '';
 
-    if (comm) {
-      commentsAll.push(`• ${r.id} (${r.sec}): ${comm}`);
+    const roomNotes = r.items.filter(i => i.comment && i.comment.trim());
+    if (roomNotes.length > 0) {
+      const notesStr = roomNotes.map(i => `   • ${i.name}: ${i.comment.trim()}`).join('\n');
+      commentsBlock.push(`${r.id} (${r.sec}):\n${notesStr}`);
     }
 
     if (r.locked) {
-      lockList.push(r.id + whoTag);
-    } else if (d === t) {
-      doneList.push(r.id + whoTag);
-    } else if (d > 0) {
-      partList.push(`${r.id} — ${pct}% (${d}/${t})${whoTag}`);
+      lockedList.push(`${r.id}${who}`);
+    } else if (doneItems === total) {
+      doneList.push(`${r.id}${who}`);
+    } else if (doneItems > 0) {
+      inWorkList.push(`${r.id} — ${pct}% (${doneItems}/${total})${who}`);
+    } else {
+      notStartedList.push(r.id);
     }
   });
 
-  const overallPct = totalItems ? ((doneItemsAll / totalItems) * 100).toFixed(1).replace('.', ',') : '0,0';
-  const pDone = ((doneList.length / total) * 100).toFixed(1).replace('.', ',');
-  const today = new Date().toLocaleDateString('ru-RU');
+  const pDone = ((doneList.length / totalRooms) * 100).toFixed(1).replace('.', ',');
+  const pWork = ((inWorkList.length / totalRooms) * 100).toFixed(1).replace('.', ',');
+  const pNone = ((notStartedList.length / totalRooms) * 100).toFixed(1).replace('.', ',');
+  const pLock = ((lockedList.length / totalRooms) * 100).toFixed(1).replace('.', ',');
 
-  return `Промежуточный отчёт по выполнению ПНР (АУГПТ)
-Объект: «Ривер» (г. Москва, ул. М. Филевская, вл. 46)
-Дата: ${today} | Сформировал: ${getOperatorName()}
-Общий прогресс по точкам: ${doneItemsAll} из ${totalItems} (${overallPct}%)
+  let text = `ОТЧЁТ О ВЫПОЛНЕНИИ ПНР (АУГПТ)\nОбъект: «Ривер» (г. Москва, ул. М. Филевская, вл. 46)\nДата и время: ${dateStr}\nСформировал: ${getOperatorName()}\n\n`;
+  text += `🔥 Выполнено ПНР (100%) — ${doneList.length} из ${totalRooms} (${pDone}%):\n${doneList.length ? doneList.join(', ') : 'пока нет'}\n\n`;
+  text += `⏳ В работе (частично) — ${inWorkList.length} из ${totalRooms} (${pWork}%):\n${inWorkList.length ? inWorkList.join('; ') : 'нет'}\n\n`;
+  text += `⬜ Не начато (0%) — ${notStartedList.length} из ${totalRooms} (${pNone}%):\n${notStartedList.length ? notStartedList.join(', ') : 'нет'}\n\n`;
+  text += `🔒 Нет доступа — ${lockedList.length} из ${totalRooms} (${pLock}%):\n${lockedList.length ? lockedList.join(', ') : 'нет'}`;
 
-` +
-    `🔥 ПНР выполнены на 100% — ${doneList.length} из ${total} (${pDone}%):
-${doneList.length ? doneList.join('
-') : 'пока нет'}
-
-` +
-    `⏳ В работе (частично проверены) — ${partList.length} пом.:
-${partList.length ? partList.join('
-') : 'пока нет'}
-
-` +
-    `🔒 Нет доступа — ${lockList.length} пом.:
-${lockList.length ? lockList.join('
-') : 'нет'}
-
-` +
-    `💬 Комментарии по оборудованию (${commentsAll.length}):
-${commentsAll.length ? commentsAll.join('
-') : 'замечаний нет'}`;
+  if (commentsBlock.length > 0) {
+    text += `\n\n💬 КОММЕНТАРИИ ПО ОБОРУДОВАНИЮ:\n${commentsBlock.join('\n')}`;
+  }
+  return text;
 }
 
 function openReport() {
   document.getElementById('list-view').style.display = 'none';
   document.getElementById('detail-view').style.display = 'none';
   document.getElementById('report-view').style.display = 'block';
-  document.getElementById('report-text').textContent = buildReportText();
-  document.getElementById('copy-btn').textContent = '📋 Скопировать текст отчёта';
+  window.scrollTo(0, 0);
+  document.getElementById('report-text').textContent = buildReportSummary();
 }
 
 function copyReport() {
@@ -422,7 +430,8 @@ function copyReport() {
   const btn = document.getElementById('copy-btn');
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(text).then(() => {
-      btn.textContent = '✅ Текст отчёта скопирован!';
+      btn.textContent = '✅ Скопировано в буфер!';
+      setTimeout(() => { btn.textContent = '📋 Скопировать текст отчёта'; }, 2500);
     }).catch(() => fallbackCopy(text, btn));
   } else {
     fallbackCopy(text, btn);
@@ -436,75 +445,65 @@ function fallbackCopy(text, btn) {
   ta.select();
   document.execCommand('copy');
   document.body.removeChild(ta);
-  btn.textContent = '✅ Текст отчёта скопирован!';
+  btn.textContent = '✅ Скопировано!';
+  setTimeout(() => { btn.textContent = '📋 Скопировать текст отчёта'; }, 2500);
 }
 
 function downloadExcel() {
-  const header = ['№', 'Секция', 'Помещение', 'Статус ПНР', 'Выполнение', 'Кто последний изменил', 'Время', 'Осталось выполнить', 'Комментарий'];
-  const rowsData = rooms.map((r, i) => {
-    const doneItems = r.items.filter(x => x.done).length;
-    const total = r.items.length;
-    const pct = r.locked ? '0%' : Math.round((doneItems / total) * 100) + '%';
-    const status = r.locked ? 'Нет доступа' : (doneItems === total ? 'ПНР выполнены' : (doneItems > 0 ? 'В работе' : 'Не начато (0%)'));
-    const missing = r.items.filter(x => !x.done).map(x => x.name).join(', ');
-    const comm = getRoomCommentsSummary(r);
-    return [
-      i + 1,
-      r.sec,
-      r.id,
-      status,
-      pct,
-      r.lastBy || '—',
-      r.lastAt || '—',
-      r.locked ? 'Нет доступа в помещение' : (missing || 'Выполнено в полном объёме'),
-      comm || '—'
-    ];
-  });
-
-  const detailHeader = ['Секция', 'Помещение', 'Оборудование', 'Статус ПНР', 'Комментарий', 'Кто изменил', 'Время'];
-  const detailRows = [];
-  rooms.forEach(r => {
-    r.items.forEach(it => {
-      detailRows.push([
-        r.sec,
-        r.id,
-        it.name,
-        r.locked ? 'Нет доступа' : (it.done ? 'Выполнено' : 'Не выполнено'),
-        (it.comment && it.comment.trim()) ? it.comment.trim() : '—',
-        it.by || '—',
-        it.at || '—'
-      ]);
+  try {
+    if (typeof XLSX === 'undefined') {
+      alert('Библиотека Excel загружается, проверьте интернет и нажмите ещё раз.');
+      return;
+    }
+    const summaryRows = rooms.map((r, i) => {
+      const doneItems = r.items.filter(x => x.done).length;
+      const total = r.items.length;
+      const pct = r.locked ? '0%' : Math.round((doneItems / total) * 100) + '%';
+      const status = r.locked ? 'Нет доступа' : (doneItems === total ? 'ПНР выполнены' : (doneItems > 0 ? 'В работе' : 'Не начато'));
+      const missing = r.items.filter(x => !x.done).map(x => x.name).join(', ');
+      const comments = r.items.filter(x => x.comment && x.comment.trim()).map(x => `${x.name}: ${x.comment.trim()}`).join('; ');
+      return {
+        '№': i + 1,
+        'Секция': r.sec,
+        'Помещение': r.id,
+        'Статус ПНР': status,
+        'Выполнение': pct,
+        'Не выполнено по списку': r.locked ? 'Нет доступа в помещение' : (missing || 'Выполнено в полном объёме'),
+        'Комментарий': comments,
+        'Кто обновил': r.lastBy || '',
+        'Дата/время': r.lastAt || ''
+      };
     });
-  });
 
-  if (typeof XLSX !== 'undefined') {
+    const detailRows = [];
+    rooms.forEach(r => {
+      r.items.forEach(item => {
+        detailRows.push({
+          'Секция': r.sec,
+          'Помещение': r.id,
+          'Доступ': r.locked ? 'Закрыто' : 'Есть',
+          'Оборудование': item.name,
+          'Статус ПНР': item.done ? 'Выполнено' : 'Не выполнено',
+          'Комментарий': item.comment || '',
+          'Исполнитель': item.by || '',
+          'Дата/время': item.at || ''
+        });
+      });
+    });
+
     const wb = XLSX.utils.book_new();
-    const ws1 = XLSX.utils.aoa_to_sheet([header, ...rowsData]);
-    const ws2 = XLSX.utils.aoa_to_sheet([detailHeader, ...detailRows]);
-    XLSX.utils.book_append_sheet(wb, ws1, 'Сводка по помещениям');
-    XLSX.utils.book_append_sheet(wb, ws2, 'Детализация и комментарии');
-    const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'base64' });
-    const link = document.createElement('a');
-    link.href = 'data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,' + wbout;
-    link.download = 'Отчет_ПНР_Ривер_АУГПТ.xlsx';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    return;
-  }
+    const ws1 = XLSX.utils.json_to_sheet(summaryRows);
+    ws1['!cols'] = [{wch:5},{wch:10},{wch:18},{wch:16},{wch:12},{wch:42},{wch:42},{wch:20},{wch:14}];
+    XLSX.utils.book_append_sheet(wb, ws1, 'Сводка ПНР');
 
-  let tableHtml = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8"></head><body><table border="1">';
-  tableHtml += '<tr>' + header.map(h => `<th>${h}</th>`).join('') + '</tr>';
-  rowsData.forEach(r => {
-    tableHtml += '<tr>' + r.map(c => `<td>${c}</td>`).join('') + '</tr>';
-  });
-  tableHtml += '</table></body></html>';
-  const link = document.createElement('a');
-  link.href = 'data:application/vnd.ms-excel;charset=utf-8,' + encodeURIComponent(tableHtml);
-  link.download = 'Отчет_ПНР_Ривер_АУГПТ.xls';
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
+    const ws2 = XLSX.utils.json_to_sheet(detailRows);
+    ws2['!cols'] = [{wch:10},{wch:18},{wch:10},{wch:28},{wch:15},{wch:42},{wch:20},{wch:14}];
+    XLSX.utils.book_append_sheet(wb, ws2, 'Детализация и комментарии');
+
+    XLSX.writeFile(wb, 'Отчет_ПНР_Ривер_АУГПТ.xlsx');
+  } catch (err) {
+    alert('Ошибка выгрузки в окне Telegram: используйте кнопку «Скопировать текст отчёта» или откройте ссылку в обычном браузере.');
+  }
 }
 
 renderList();
