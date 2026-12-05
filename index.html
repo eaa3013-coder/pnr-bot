@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Выполнение ПНР — АУГПТ</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <style>
   :root {
     --bg: var(--tg-theme-bg-color, #f4f7fa);
@@ -48,7 +48,7 @@
   .primary-btn { flex: 1; background: #2b6cb0; color: #ffffff; border: none; padding: 13px; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; }
   .secondary-btn { flex: 1; background: #2f855a; color: #ffffff; border: none; padding: 13px; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; }
   .warn-btn { flex: 1; background: #b7791f; color: #ffffff; border: none; padding: 13px; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; }
-  .report-box { width: 100%; min-height: 220px; background: var(--card); color: var(--text); padding: 12px; border-radius: 10px; font-size: 13px; line-height: 1.45; font-family: inherit; border: 1px solid rgba(128,128,128,0.25); margin-bottom: 12px; resize: vertical; }
+  .report-box { width: 100%; min-height: 200px; background: var(--card); color: var(--text); padding: 12px; border-radius: 10px; font-size: 13px; line-height: 1.45; font-family: inherit; border: 1px solid rgba(128,128,128,0.25); margin-bottom: 12px; resize: vertical; }
   .btn-stack { display: flex; flex-direction: column; gap: 8px; }
   .hint-note { font-size: 12px; color: var(--hint); margin-top: 8px; line-height: 1.4; }
   .status-msg { font-size: 13px; font-weight: 600; color: #38a169; margin-top: 8px; text-align: center; }
@@ -91,11 +91,11 @@
   <textarea class="report-box" id="report-text" readonly></textarea>
   <div class="btn-stack">
     <button type="button" class="primary-btn" id="copy-btn" onclick="copyReport()">📋 Скопировать текст отчёта</button>
-    <button type="button" class="secondary-btn" onclick="downloadExcel()">📥 Скачать Excel (для браузера)</button>
+    <button type="button" class="secondary-btn" onclick="downloadExcel()">📥 Скачать Excel (матрица по столбцам)</button>
     <button type="button" class="warn-btn" onclick="openInBrowser()">🌐 Открыть в браузере для скачивания Excel</button>
   </div>
   <div class="status-msg" id="report-status"></div>
-  <div class="hint-note">Встроенное окно Telegram на ПК и iPhone иногда блокирует прямую загрузку файлов. Нажмите «Скопировать текст отчёта» для отправки в чат или «Открыть в браузере», чтобы скачать файл Excel (.xlsx) с двумя листами и графой комментариев.</div>
+  <div class="hint-note">В Excel выгружается сводная таблица с разбивкой оборудования по столбцам: зелёная подсветка — ПНР выполнены, жёлтая — есть комментарий/замечание, серая — не предусмотрено проектом.</div>
 </div>
 
 <script>
@@ -220,6 +220,15 @@ function escapeHtml(str) {
   return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+function getBaseEquipName(name) {
+  return name.replace(/\s*\(\d+\s*шт\.\)\s*$/i, '').trim();
+}
+
+function getEquipQty(name) {
+  const m = name.match(/\((\d+)\s*шт\.\)/i);
+  return m ? m[1] : '1';
+}
+
 function renderList() {
   document.getElementById('current-user-label').textContent = getOperatorName();
   const container = document.getElementById('rooms-container');
@@ -301,6 +310,11 @@ function renderDetail() {
   r.items.forEach((item, iIdx) => {
     const card = document.createElement('div');
     card.className = 'item-card';
+    if (item.comment && item.comment.trim()) {
+      card.style.borderLeft = '4px solid #ecc94b';
+    } else if (item.done) {
+      card.style.borderLeft = '4px solid #48bb78';
+    }
 
     const top = document.createElement('label');
     top.className = 'item-top';
@@ -464,55 +478,173 @@ function downloadExcel() {
       statusEl.textContent = '⚠️ Библиотека Excel ещё грузится. Попробуйте через 3 секунды.';
       return;
     }
-    const summaryRows = rooms.map((r, i) => {
+
+    const equipCols = [
+      "МПТ-1-R3", "ЭДУ-ПТ", "ИП212-141М", "УДП513-10", "ИО102-26",
+      "ОПОП 1-8-05 (АО)", "ОПОП 1-8-20 (ГУ)", "ОПОП 1-8-19 (НВ)",
+      "ОПОП 124-R3", "МГП-ULT", "СДУ (кабель/подключение)", "УПН",
+      "ИВЭПР 24", "АМ-4-R3", "2ОП", "АМ-1"
+    ];
+
+    const headers = [
+      "№", "Секция", "Помещение", "Статус ПНР", "Готовность",
+      ...equipCols,
+      "Сводный комментарий", "Кто обновил", "Дата/время"
+    ];
+
+    const borderAll = {
+      top: { style: "thin", color: { rgb: "B4C6E7" } },
+      bottom: { style: "thin", color: { rgb: "B4C6E7" } },
+      left: { style: "thin", color: { rgb: "B4C6E7" } },
+      right: { style: "thin", color: { rgb: "B4C6E7" } }
+    };
+
+    const styleHeader = {
+      font: { bold: true, color: { rgb: "FFFFFF" }, sz: 10, name: "Calibri" },
+      fill: { fgColor: { rgb: "1B365D" } },
+      alignment: { horizontal: "center", vertical: "center", wrapText: true },
+      border: borderAll
+    };
+
+    const styleBase = {
+      font: { sz: 10, name: "Calibri", color: { rgb: "000000" } },
+      alignment: { horizontal: "center", vertical: "center", wrapText: true },
+      border: borderAll
+    };
+
+    const styleLeft = {
+      font: { sz: 10, name: "Calibri", color: { rgb: "000000" } },
+      alignment: { horizontal: "left", vertical: "center", wrapText: true },
+      border: borderAll
+    };
+
+    const styleGreen = {
+      font: { bold: true, sz: 10, name: "Calibri", color: { rgb: "1E4620" } },
+      fill: { fgColor: { rgb: "C6EFCE" } },
+      alignment: { horizontal: "center", vertical: "center", wrapText: true },
+      border: borderAll
+    };
+
+    const styleYellow = {
+      font: { sz: 10, name: "Calibri", color: { rgb: "7F6000" } },
+      fill: { fgColor: { rgb: "FFEB9C" } },
+      alignment: { horizontal: "center", vertical: "center", wrapText: true },
+      border: borderAll
+    };
+
+    const styleRed = {
+      font: { bold: true, sz: 10, name: "Calibri", color: { rgb: "9C0006" } },
+      fill: { fgColor: { rgb: "FFC7CE" } },
+      alignment: { horizontal: "center", vertical: "center", wrapText: true },
+      border: borderAll
+    };
+
+    const styleNA = {
+      font: { sz: 10, name: "Calibri", color: { rgb: "A6A6A6" } },
+      fill: { fgColor: { rgb: "F2F2F2" } },
+      alignment: { horizontal: "center", vertical: "center" },
+      border: borderAll
+    };
+
+    const wsData = [headers.map(h => ({ v: h, s: styleHeader }))];
+
+    rooms.forEach((r, idx) => {
       const doneItems = r.items.filter(x => x.done).length;
       const total = r.items.length;
-      const pct = r.locked ? '0%' : Math.round((doneItems / total) * 100) + '%';
-      const status = r.locked ? 'Нет доступа' : (doneItems === total ? 'ПНР выполнены' : (doneItems > 0 ? 'В работе' : 'Не начато'));
-      const missing = r.items.filter(x => !x.done).map(x => x.name).join(', ');
-      const comments = r.items.filter(x => x.comment && x.comment.trim()).map(x => `${x.name}: ${x.comment.trim()}`).join('; ');
-      return {
-        '№': i + 1,
-        'Секция': r.sec,
-        'Помещение': r.id,
-        'Статус ПНР': status,
-        'Выполнение': pct,
-        'Не выполнено по списку': r.locked ? 'Нет доступа в помещение' : (missing || 'Выполнено в полном объёме'),
-        'Комментарий': comments,
-        'Кто обновил': r.lastBy || '',
-        'Дата/время': r.lastAt || ''
-      };
-    });
+      const pct = r.locked ? "0%" : Math.round((doneItems / total) * 100) + "%";
+      const status = r.locked ? "Нет доступа" : (doneItems === total ? "ПНР выполнены" : (doneItems > 0 ? "В работе" : "Не начато"));
+      const commentsSummary = r.items.filter(x => x.comment && x.comment.trim()).map(x => `${getBaseEquipName(x.name)}: ${x.comment.trim()}`).join("; ");
 
-    const detailRows = [];
-    rooms.forEach(r => {
-      r.items.forEach(item => {
-        detailRows.push({
-          'Секция': r.sec,
-          'Помещение': r.id,
-          'Доступ': r.locked ? 'Закрыто' : 'Есть',
-          'Оборудование': item.name,
-          'Статус ПНР': item.done ? 'Выполнено' : 'Не выполнено',
-          'Комментарий': item.comment || '',
-          'Исполнитель': item.by || '',
-          'Дата/время': item.at || ''
-        });
+      let statusStyle = styleBase;
+      if (r.locked) statusStyle = styleRed;
+      else if (doneItems === total) statusStyle = styleGreen;
+      else if (commentsSummary) statusStyle = styleYellow;
+
+      const rowCells = [
+        { v: idx + 1, s: styleBase },
+        { v: r.sec, s: styleBase },
+        { v: r.id, s: { ...styleLeft, font: { bold: true, sz: 10, name: "Calibri" } } },
+        { v: status, s: statusStyle },
+        { v: pct, s: statusStyle }
+      ];
+
+      equipCols.forEach(colName => {
+        const found = r.items.find(it => getBaseEquipName(it.name) === colName);
+        if (!found) {
+          rowCells.push({ v: "—", s: styleNA });
+        } else {
+          const hasComment = found.comment && found.comment.trim().length > 0;
+          const qty = getEquipQty(found.name);
+          if (hasComment) {
+            const val = found.done ? `✓ (${qty}) — ${found.comment.trim()}` : `${found.comment.trim()}`;
+            rowCells.push({ v: val, s: styleYellow });
+          } else if (found.done) {
+            rowCells.push({ v: `✓ (${qty})`, s: styleGreen });
+          } else {
+            rowCells.push({ v: `0 / ${qty}`, s: styleBase });
+          }
+        }
       });
+
+      rowCells.push(
+        { v: commentsSummary, s: commentsSummary ? { ...styleLeft, fill: { fgColor: { rgb: "FFEB9C" } } } : styleLeft },
+        { v: r.lastBy || "", s: styleBase },
+        { v: r.lastAt || "", s: styleBase }
+      );
+
+      wsData.push(rowCells);
     });
 
     const wb = XLSX.utils.book_new();
-    const ws1 = XLSX.utils.json_to_sheet(summaryRows);
-    ws1['!cols'] = [{wch:5},{wch:10},{wch:18},{wch:16},{wch:12},{wch:42},{wch:42},{wch:20},{wch:14}];
-    XLSX.utils.book_append_sheet(wb, ws1, 'Сводка ПНР');
+    const ws1 = XLSX.utils.aoa_to_sheet(wsData);
+    ws1["!cols"] = [
+      { wch: 5 }, { wch: 9 }, { wch: 18 }, { wch: 16 }, { wch: 11 },
+      ...equipCols.map(() => ({ wch: 16 })),
+      { wch: 36 }, { wch: 18 }, { wch: 13 }
+    ];
+    ws1["!rows"] = [{ hpt: 32 }];
+    XLSX.utils.book_append_sheet(wb, ws1, "Матрица ПНР");
 
-    const ws2 = XLSX.utils.json_to_sheet(detailRows);
-    ws2['!cols'] = [{wch:10},{wch:18},{wch:10},{wch:28},{wch:15},{wch:42},{wch:20},{wch:14}];
-    XLSX.utils.book_append_sheet(wb, ws2, 'Детализация и комментарии');
+    const detailHeaders = ["Секция", "Помещение", "Доступ", "Оборудование", "Статус ПНР", "Комментарий", "Исполнитель", "Дата/время"];
+    const detailData = [detailHeaders.map(h => ({ v: h, s: styleHeader }))];
 
-    XLSX.writeFile(wb, 'Отчет_ПНР_Ривер_АУГПТ.xlsx');
-    statusEl.textContent = '✅ Запрос на сохранение Excel отправлен. Если файл не скачался внутри Telegram, нажмите «Открыть в браузере».';
+    rooms.forEach(r => {
+      r.items.forEach(item => {
+        const hasComment = item.comment && item.comment.trim().length > 0;
+        let rowStyle = styleBase;
+        let leftStyle = styleLeft;
+        if (hasComment) {
+          rowStyle = styleYellow;
+          leftStyle = { ...styleLeft, fill: { fgColor: { rgb: "FFEB9C" } }, font: { sz: 10, name: "Calibri", color: { rgb: "7F6000" } } };
+        } else if (item.done) {
+          rowStyle = styleGreen;
+          leftStyle = { ...styleLeft, fill: { fgColor: { rgb: "C6EFCE" } }, font: { sz: 10, name: "Calibri", color: { rgb: "1E4620" } } };
+        }
+        detailData.push([
+          { v: r.sec, s: rowStyle },
+          { v: r.id, s: leftStyle },
+          { v: r.locked ? "Закрыто" : "Есть", s: r.locked ? styleRed : rowStyle },
+          { v: item.name, s: leftStyle },
+          { v: item.done ? "Готово" : "Не выполнено", s: rowStyle },
+          { v: item.comment || "", s: leftStyle },
+          { v: item.by || "", s: rowStyle },
+          { v: item.at || "", s: rowStyle }
+        ]);
+      });
+    });
+
+    const ws2 = XLSX.utils.aoa_to_sheet(detailData);
+    ws2["!cols"] = [
+      { wch: 10 }, { wch: 18 }, { wch: 10 }, { wch: 28 },
+      { wch: 15 }, { wch: 42 }, { wch: 20 }, { wch: 14 }
+    ];
+    ws2["!rows"] = [{ hpt: 28 }];
+    XLSX.utils.book_append_sheet(wb, ws2, "Детализация по приборам");
+
+    XLSX.writeFile(wb, "Отчет_ПНР_Ривер_АУГПТ.xlsx");
+    statusEl.textContent = "✅ Файл Excel с цветовой подсветкой сформирован. Если в Telegram не скачался, нажмите «Открыть в браузере».";
   } catch (err) {
-    statusEl.textContent = '⚠️ Telegram блокирует скачивание: нажмите «Скопировать текст отчёта» или «Открыть в браузере».';
+    statusEl.textContent = "⚠️ Telegram блокирует скачивание: нажмите «Открыть в браузере» для загрузки Excel.";
   }
 }
 
