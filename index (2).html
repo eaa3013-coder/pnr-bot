@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Выполнение ПНР — АУГПТ</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #f4f7fa);
+    --card: var(--tg-theme-secondary-bg-color, #ffffff);
+    --text: var(--tg-theme-text-color, #1a202c);
+    --hint: var(--tg-theme-hint-color, #718096);
+    --btn: var(--tg-theme-button-color, #2b6cb0);
+    --btn-text: var(--tg-theme-button-text-color, #ffffff);
+  }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 12px 12px 92px; }
+  h2 { font-size: 18px; margin: 4px 0 12px; color: var(--text); }
+  .stats { display: flex; gap: 8px; margin-bottom: 12px; }
+  .stat-box { flex: 1; background: var(--card); padding: 10px 6px; border-radius: 10px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+  .stat-num { font-size: 18px; font-weight: 700; }
+  .stat-lbl { font-size: 11px; color: var(--hint); margin-top: 2px; }
+  .user-bar { background: var(--card); padding: 8px 12px; border-radius: 10px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--hint); }
+  .user-bar button { background: rgba(128,128,128,0.15); border: none; color: var(--text); padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer; }
+  .sec-title { font-size: 13px; font-weight: 700; color: var(--hint); margin: 14px 0 6px; text-transform: uppercase; }
+  .room-card { background: var(--card); padding: 12px 14px; border-radius: 10px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 10px; box-shadow: 0 1px 2px rgba(0,0,0,0.06); cursor: pointer; }
+  .room-name { font-weight: 600; font-size: 15px; }
+  .room-sub { font-size: 12px; color: var(--hint); margin-top: 2px; }
+  .room-meta { font-size: 11px; color: var(--hint); margin-top: 4px; opacity: 0.85; }
+  .room-note-badge { font-size: 11px; color: #d69e2e; margin-top: 3px; font-weight: 600; }
+  .badge { font-size: 13px; font-weight: 700; padding: 4px 8px; border-radius: 6px; background: #edf2f7; color: #2d3748; white-space: nowrap; flex-shrink: 0; }
+  .badge.done { background: #c6f6d5; color: #22543d; }
+  .badge.locked { background: #fed7d7; color: #822727; }
+  .item-card { background: var(--card); padding: 11px 12px; border-radius: 10px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+  .item-top { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+  .item-top input[type="checkbox"] { width: 22px; height: 22px; accent-color: #2b6cb0; flex-shrink: 0; cursor: pointer; }
+  .item-info { display: flex; flex-direction: column; flex: 1; }
+  .item-title { font-size: 15px; font-weight: 500; }
+  .item-author { font-size: 11px; color: var(--hint); margin-top: 3px; }
+  .comment-input { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(128,128,128,0.28); background: var(--bg); color: var(--text); font-size: 13px; font-family: inherit; outline: none; }
+  .comment-input:focus { border-color: #2b6cb0; }
+  .top-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .back-btn { background: var(--card); border: none; padding: 8px 12px; border-radius: 8px; font-size: 14px; font-weight: 600; color: var(--text); cursor: pointer; }
+  .lock-toggle { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid rgba(128,128,128,0.25); background: var(--card); color: var(--text); font-weight: 600; margin-bottom: 12px; cursor: pointer; }
+  .bottom-bar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--card); padding: 10px 12px; box-shadow: 0 -2px 10px rgba(0,0,0,0.15); display: flex; gap: 8px; z-index: 999; }
+  .primary-btn { flex: 1; background: #2b6cb0; color: #ffffff; border: none; padding: 13px; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; }
+  .secondary-btn { flex: 1; background: #2f855a; color: #ffffff; border: none; padding: 13px; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; }
+  .report-box { background: var(--card); padding: 12px; border-radius: 10px; font-size: 13px; line-height: 1.45; white-space: pre-wrap; border: 1px solid rgba(128,128,128,0.2); margin-bottom: 12px; user-select: all; }
+  .btn-stack { display: flex; flex-direction: column; gap: 8px; }
+  .hint-note { font-size: 12px; color: var(--hint); margin-top: 8px; line-height: 1.4; }
+</style>
+</head>
+<body>
+
+<div id="list-view">
+  <h2>Выполнение ПНР — АУГПТ (Ривер)</h2>
+  <div class="user-bar">
+    <span>Исполнитель: <strong id="current-user-label">Не указан</strong></span>
+    <button type="button" onclick="changeUserName()">✏️ Изменить ФИО</button>
+  </div>
+  <div class="stats">
+    <div class="stat-box"><div class="stat-num" id="st-done">0</div><div class="stat-lbl">🔥 Выполнено</div></div>
+    <div class="stat-box"><div class="stat-num" id="st-part">0</div><div class="stat-lbl">⏳ В работе</div></div>
+    <div class="stat-box"><div class="stat-num" id="st-lock">0</div><div class="stat-lbl">🔒 Нет доступа</div></div>
+  </div>
+  <div id="rooms-container"></div>
+  <div class="bottom-bar">
+    <button type="button" class="primary-btn" onclick="openReport()">📊 Промежуточный отчёт ПНР</button>
+  </div>
+</div>
+
+<div id="detail-view" style="display:none;">
+  <div class="top-bar">
+    <button type="button" class="back-btn" onclick="showList()">← Назад</button>
+    <h2 id="detail-title" style="margin:0;"></h2>
+  </div>
+  <div id="detail-meta" style="font-size:12px;color:var(--hint);margin-bottom:10px;"></div>
+  <button type="button" class="lock-toggle" id="lock-btn" onclick="toggleLock()"></button>
+  <div id="items-container"></div>
+</div>
+
+<div id="report-view" style="display:none;">
+  <div class="top-bar">
+    <button type="button" class="back-btn" onclick="showList()">← К списку</button>
+    <h2 style="margin:0;">Отчёт по выполнению ПНР</h2>
+  </div>
+  <div class="report-box" id="report-text"></div>
+  <div class="btn-stack">
+    <button type="button" class="primary-btn" id="copy-btn" onclick="copyReport()">📋 Скопировать текст отчёта</button>
+    <button type="button" class="secondary-btn" onclick="downloadExcel()">📥 Выгрузить файл Excel (.xlsx)</button>
+  </div>
+  <div class="hint-note">В Excel выгружается сводка по помещениям с отдельной графой «Комментарий» и второй лист с детальным перечнем замечаний по каждому прибору.</div>
+</div>
+
+<script>
+const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+if (tg) {
+  tg.ready();
+  tg.expand();
+}
+
+function getOperatorName() {
+  let savedName = localStorage.getItem('pnr_operator_name');
+  if (savedName) return savedName;
+  if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) {
+    const u = tg.initDataUnsafe.user;
+    const full = [u.first_name, u.last_name].filter(Boolean).join(' ').trim();
+    if (full) {
+      localStorage.setItem('pnr_operator_name', full);
+      return full;
+    }
+    if (u.username) {
+      localStorage.setItem('pnr_operator_name', '@' + u.username);
+      return '@' + u.username;
+    }
+  }
+  return 'Инженер ПНР';
+}
+
+function changeUserName() {
+  const cur = getOperatorName();
+  const next = prompt('Введите ваше ФИО или позывной для фиксации в журнале:', cur);
+  if (next && next.trim()) {
+    localStorage.setItem('pnr_operator_name', next.trim());
+    document.getElementById('current-user-label').textContent = next.trim();
+  }
+}
+
+function nowStamp() {
+  const d = new Date();
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const hh = String(d.getHours()).padStart(2, '0');
+  const min = String(d.getMinutes()).padStart(2, '0');
+  return `${dd}.${mm} ${hh}:${min}`;
+}
+
+function mkItems(names) {
+  return names.map(n => ({ name: n, done: false, comment: "", by: "", at: "" }));
+}
+
+const std12 = [
+  "МПТ-1-R3 (1 шт.)", "ЭДУ-ПТ (1 шт.)", "ИП212-141М (3 шт.)",
+  "УДП513-10 (1 шт.)", "ИО102-26 (1 шт.)", "ОПОП 1-8-05 (АО) (1 шт.)",
+  "ОПОП 1-8-20 (ГУ) (1 шт.)", "ОПОП 1-8-19 (НВ) (1 шт.)",
+  "ОПОП 124-R3 (1 шт.)", "МГП-ULT", "СДУ (кабель 2)", "УПН (4 шт.)"
+];
+
+const defaultRooms = [
+  { id: "П9.2.2", sec: "ЭС-4", locked: false, lastBy: "", lastAt: "", items: mkItems(["2ОП (1 шт.)", "ИВЭПР 24", "АМ-4-R3", "АМ-1 (уточнить питание)"]) },
+  { id: "П9.2.5", sec: "ЭС-4", locked: false, lastBy: "", lastAt: "", items: mkItems(std12) },
+  { id: "П8.2.11", sec: "ЭС-4", locked: false, lastBy: "", lastAt: "", items: mkItems(std12) },
+  { id: "П8.2.1", sec: "ЭС-4", locked: false, lastBy: "", lastAt: "", items: mkItems(std12) },
+  { id: "П8.2.5", sec: "ЭС-4", locked: false, lastBy: "", lastAt: "", items: mkItems(std12) },
+  { id: "П8.2.6", sec: "ЭС-4", locked: false, lastBy: "", lastAt: "", items: mkItems(std12) },
+  { id: "П8.2.10", sec: "ЭС-4.1", locked: false, lastBy: "", lastAt: "", items: mkItems(["Основной комплект оборудования", "УПН (4 шт.)"]) },
+  { id: "П7.2.6 (ИВЭПР)", sec: "ЭС-3", locked: false, lastBy: "", lastAt: "", items: mkItems(["ИВЭПР 24", "АМ-4-R3"]) },
+  { id: "П7.2.11 (П7.2.16)", sec: "ЭС-3", locked: false, lastBy: "", lastAt: "", items: mkItems(["УДП513-10", "ОПОП 1-8-05 (АО) (1 шт.)", "ОПОП 1-8-19 (НВ) (1 шт.)", "УПН (4 шт.)"]) },
+  { id: "П7.2.10", sec: "ЭС-3", locked: false, lastBy: "", lastAt: "", items: mkItems(["УДП513-10", "ОПОП 1-8-05 (АО) (1 шт.)", "ОПОП 1-8-19 (НВ) (1 шт.)", "УПН (4 шт.)"]) },
+  { id: "П7.2.9", sec: "ЭС-3", locked: false, lastBy: "", lastAt: "", items: mkItems(["УДП513-10 (1 шт.)", "ОПОП 1-8-05 (АО) (1 шт.)", "ОПОП 1-8-19 (НВ) (1 шт.)", "УПН (4 шт.)"]) },
+  { id: "П6.2.2 (ИВЭПР)", sec: "ЭС-2.1", locked: false, lastBy: "", lastAt: "", items: mkItems(["ИВЭПР 24 (1 шт.)", "АМ-4-R3 (1 шт.)"]) },
+  { id: "П6.2.3", sec: "ЭС-2.1", locked: false, lastBy: "", lastAt: "", items: mkItems(std12) },
+  { id: "П6.2.4", sec: "ЭС-2.1", locked: false, lastBy: "", lastAt: "", items: mkItems(std12) },
+  { id: "П6.2.6", sec: "ЭС-2.1", locked: false, lastBy: "", lastAt: "", items: mkItems(std12) },
+  { id: "П6.2.11", sec: "ЭС-2", locked: false, lastBy: "", lastAt: "", items: mkItems(std12) },
+  { id: "П6.2.12", sec: "ЭС-2", locked: false, lastBy: "", lastAt: "", items: mkItems(["Основной комплект оборудования", "УПН (4 шт.)"]) },
+  { id: "П6.2.13", sec: "ЭС-2", locked: false, lastBy: "", lastAt: "", items: mkItems([
+    "МПТ-1-R3 (1 шт.)", "ЭДУ-ПТ (1 шт.)", "ИП212-141М (3 шт.)",
+    "УДП513-10 (2 шт.)", "ИО102-26 (2 шт.)", "ОПОП 1-8-05 (АО) (2 шт.)",
+    "ОПОП 1-8-20 (ГУ) (2 шт.)", "ОПОП 1-8-19 (НВ) (2 шт.)",
+    "ОПОП 124-R3 (1 шт.)", "МГП-ULT", "СДУ (кабель 2)", "УПН (7 шт.)"
+  ])},
+  { id: "П8.2.2", sec: "ЭС-2", locked: false, lastBy: "", lastAt: "", items: mkItems(std12) },
+  { id: "П5.2.24 (ИВЭПР)", sec: "ЭС-2", locked: false, lastBy: "", lastAt: "", items: mkItems(["ИВЭПР 24 (1 шт.)", "АМ-4-R3 (1 шт.)"]) },
+  { id: "П6.2.1", sec: "ЭС-1.1", locked: false, lastBy: "", lastAt: "", items: mkItems(std12) },
+  { id: "П5.2.1", sec: "ЭС-1", locked: false, lastBy: "", lastAt: "", items: mkItems(std12) },
+  { id: "П5.2.3", sec: "ЭС-1", locked: false, lastBy: "", lastAt: "", items: mkItems(std12) },
+  { id: "П5.2.19", sec: "ЭС-1", locked: false, lastBy: "", lastAt: "", items: mkItems(std12) },
+  { id: "П5.2.5", sec: "ЭС-1", locked: false, lastBy: "", lastAt: "", items: mkItems(std12) },
+  { id: "П5.2.6", sec: "ЭС-1", locked: false, lastBy: "", lastAt: "", items: mkItems(std12) },
+  { id: "П10.2.6 (ИВЭПР)", sec: "ЭС-5", locked: false, lastBy: "", lastAt: "", items: mkItems(["ИВЭПР 24 (1 шт.)", "АМ-4-R3 (1 шт.)"]) },
+  { id: "П10.2.7", sec: "ЭС-5", locked: false, lastBy: "", lastAt: "", items: mkItems(["МГП-ULT", "УПН (4 шт.)"]) },
+  { id: "П10.2.4", sec: "ЭС-5", locked: false, lastBy: "", lastAt: "", items: mkItems(["МГП-ULT", "УПН (4 шт.)"]) },
+  { id: "П10.2.3", sec: "ЭС-5", locked: false, lastBy: "", lastAt: "", items: mkItems(std12) },
+  { id: "П10.2.2", sec: "ЭС-5", locked: false, lastBy: "", lastAt: "", items: mkItems(["Основной комплект оборудования", "УПН (4 шт.)"]) },
+  { id: "П10.2.1", sec: "ЭС-5", locked: false, lastBy: "", lastAt: "", items: mkItems(["Основной комплект оборудования", "УПН (4 шт.)"]) },
+  { id: "П10.2.13", sec: "ЭС-5", locked: false, lastBy: "", lastAt: "", items: mkItems(std12) }
+];
+
+let rooms = JSON.parse(localStorage.getItem('pnr_river_comments_v4')) || defaultRooms;
+let currentIdx = null;
+
+function save() {
+  localStorage.setItem('pnr_river_comments_v4', JSON.stringify(rooms));
+}
+
+function escapeHtml(str) {
+  return String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function renderList() {
+  document.getElementById('current-user-label').textContent = getOperatorName();
+  const container = document.getElementById('rooms-container');
+  container.innerHTML = '';
+  let doneCount = 0, partCount = 0, lockCount = 0;
+  let lastSec = '';
+
+  rooms.forEach((r, idx) => {
+    const doneItems = r.items.filter(i => i.done).length;
+    const total = r.items.length;
+    const isComplete = !r.locked && doneItems === total;
+    const pct = Math.round((doneItems / total) * 100);
+    const commentsCount = r.items.filter(i => i.comment && i.comment.trim()).length;
+
+    if (r.locked) lockCount++;
+    else if (isComplete) doneCount++;
+    else partCount++;
+
+    if (r.sec !== lastSec) {
+      const h = document.createElement('div');
+      h.className = 'sec-title';
+      h.textContent = 'Секция ' + r.sec;
+      container.appendChild(h);
+      lastSec = r.sec;
+    }
+
+    const card = document.createElement('div');
+    card.className = 'room-card';
+    card.onclick = () => openRoom(idx);
+
+    const fire = isComplete ? '🔥 ' : (r.locked ? '🔒 ' : '');
+    const badgeClass = isComplete ? 'badge done' : (r.locked ? 'badge locked' : 'badge');
+    const badgeText = r.locked ? 'Нет доступа' : `${pct}% (${doneItems}/${total})`;
+    const noteHtml = commentsCount ? `<div class="room-note-badge">💬 Комментариев: ${commentsCount}</div>` : '';
+    const metaHtml = r.lastBy ? `<div class="room-meta">👤 Изменил: ${escapeHtml(r.lastBy)} (${r.lastAt})</div>` : '';
+
+    card.innerHTML = `
+      <div>
+        <div class="room-name">${fire}${r.id}</div>
+        <div class="room-sub">${isComplete ? 'ПНР выполнены' : (r.locked ? 'Доступ закрыт' : 'Осталось проверить: ' + (total - doneItems))}</div>
+        ${noteHtml}
+        ${metaHtml}
+      </div>
+      <div class="${badgeClass}">${badgeText}</div>
+    `;
+    container.appendChild(card);
+  });
+
+  document.getElementById('st-done').textContent = doneCount;
+  document.getElementById('st-part').textContent = partCount;
+  document.getElementById('st-lock').textContent = lockCount;
+}
+
+function openRoom(idx) {
+  currentIdx = idx;
+  document.getElementById('list-view').style.display = 'none';
+  document.getElementById('report-view').style.display = 'none';
+  document.getElementById('detail-view').style.display = 'block';
+  renderDetail();
+}
+
+function renderDetail() {
+  const r = rooms[currentIdx];
+  const doneItems = r.items.filter(i => i.done).length;
+  const isComplete = !r.locked && doneItems === r.items.length;
+  document.getElementById('detail-title').textContent = (isComplete ? '🔥 ' : '') + r.id;
+
+  const metaEl = document.getElementById('detail-meta');
+  metaEl.textContent = r.lastBy ? `Последнее изменение: ${r.lastBy} (${r.lastAt})` : 'Изменений пока не вносилось';
+
+  const lockBtn = document.getElementById('lock-btn');
+  lockBtn.textContent = r.locked ? '🔓 Открыть доступ в помещение' : '🔒 Отметить: Нет доступа в помещение';
+
+  const container = document.getElementById('items-container');
+  container.innerHTML = '';
+
+  r.items.forEach((item, iIdx) => {
+    const card = document.createElement('div');
+    card.className = 'item-card';
+    const authorHtml = item.by ? `<span class="item-author" id="auth-${iIdx}">👤 ${escapeHtml(item.by)} • ${item.at}</span>` : `<span class="item-author" id="auth-${iIdx}"></span>`;
+
+    card.innerHTML = `
+      <label class="item-top">
+        <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleItem(${iIdx})">
+        <div class="item-info">
+          <span class="item-title" style="${item.done ? 'text-decoration:line-through;opacity:0.6;' : ''}">${escapeHtml(item.name)}</span>
+          ${authorHtml}
+        </div>
+      </label>
+      <input type="text" class="comment-input" placeholder="Комментарий (сломано, не смонтировано, нет связи...)" value="${escapeHtml(item.comment)}" oninput="updateComment(${iIdx}, this.value)">
+    `;
+    container.appendChild(card);
+  });
+}
+
+function toggleItem(iIdx) {
+  const who = getOperatorName();
+  const when = nowStamp();
+  const item = rooms[currentIdx].items[iIdx];
+  item.done = !item.done;
+  item.by = who;
+  item.at = when;
+  rooms[currentIdx].lastBy = who;
+  rooms[currentIdx].lastAt = when;
+  if (item.done) rooms[currentIdx].locked = false;
+  save();
+  renderDetail();
+}
+
+function updateComment(iIdx, val) {
+  const who = getOperatorName();
+  const when = nowStamp();
+  const item = rooms[currentIdx].items[iIdx];
+  item.comment = val;
+  item.by = who;
+  item.at = when;
+  rooms[currentIdx].lastBy = who;
+  rooms[currentIdx].lastAt = when;
+  save();
+  const authEl = document.getElementById(`auth-${iIdx}`);
+  if (authEl) authEl.textContent = `👤 ${who} • ${when}`;
+  document.getElementById('detail-meta').textContent = `Последнее изменение: ${who} (${when})`;
+}
+
+function toggleLock() {
+  const who = getOperatorName();
+  const when = nowStamp();
+  rooms[currentIdx].locked = !rooms[currentIdx].locked;
+  rooms[currentIdx].lastBy = who;
+  rooms[currentIdx].lastAt = when;
+  save();
+  renderDetail();
+}
+
+function showList() {
+  document.getElementById('detail-view').style.display = 'none';
+  document.getElementById('report-view').style.display = 'none';
+  document.getElementById('list-view').style.display = 'block';
+  renderList();
+}
+
+function getRoomCommentsSummary(r) {
+  return r.items
+    .filter(x => x.comment && x.comment.trim())
+    .map(x => `${x.name}: ${x.comment.trim()}`)
+    .join('; ');
+}
+
+function buildReportText() {
+  const total = rooms.length;
+  const doneList = [];
+  const partList = [];
+  const lockList = [];
+  const commentsAll = [];
+  let totalItems = 0;
+  let doneItemsAll = 0;
+
+  rooms.forEach(r => {
+    const d = r.items.filter(x => x.done).length;
+    const t = r.items.length;
+    totalItems += t;
+    if (!r.locked) doneItemsAll += d;
+    const pct = Math.round((d / t) * 100);
+    const whoTag = r.lastBy ? ` [${r.lastBy}, ${r.lastAt}]` : '';
+    const comm = getRoomCommentsSummary(r);
+
+    if (comm) {
+      commentsAll.push(`• ${r.id} (${r.sec}): ${comm}`);
+    }
+
+    if (r.locked) {
+      lockList.push(r.id + whoTag);
+    } else if (d === t) {
+      doneList.push(r.id + whoTag);
+    } else if (d > 0) {
+      partList.push(`${r.id} — ${pct}% (${d}/${t})${whoTag}`);
+    }
+  });
+
+  const overallPct = totalItems ? ((doneItemsAll / totalItems) * 100).toFixed(1).replace('.', ',') : '0,0';
+  const pDone = ((doneList.length / total) * 100).toFixed(1).replace('.', ',');
+  const today = new Date().toLocaleDateString('ru-RU');
+
+  return `Промежуточный отчёт по выполнению ПНР (АУГПТ)
+Объект: «Ривер» (г. Москва, ул. М. Филевская, вл. 46)
+Дата: ${today} | Сформировал: ${getOperatorName()}
+Общий прогресс по точкам: ${doneItemsAll} из ${totalItems} (${overallPct}%)
+
+` +
+    `🔥 ПНР выполнены на 100% — ${doneList.length} из ${total} (${pDone}%):
+${doneList.length ? doneList.join('
+') : 'пока нет'}
+
+` +
+    `⏳ В работе (частично проверены) — ${partList.length} пом.:
+${partList.length ? partList.join('
+') : 'пока нет'}
+
+` +
+    `🔒 Нет доступа — ${lockList.length} пом.:
+${lockList.length ? lockList.join('
+') : 'нет'}
+
+` +
+    `💬 Комментарии по оборудованию (${commentsAll.length}):
+${commentsAll.length ? commentsAll.join('
+') : 'замечаний нет'}`;
+}
+
+function openReport() {
+  document.getElementById('list-view').style.display = 'none';
+  document.getElementById('detail-view').style.display = 'none';
+  document.getElementById('report-view').style.display = 'block';
+  document.getElementById('report-text').textContent = buildReportText();
+  document.getElementById('copy-btn').textContent = '📋 Скопировать текст отчёта';
+}
+
+function copyReport() {
+  const text = document.getElementById('report-text').textContent;
+  const btn = document.getElementById('copy-btn');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => {
+      btn.textContent = '✅ Текст отчёта скопирован!';
+    }).catch(() => fallbackCopy(text, btn));
+  } else {
+    fallbackCopy(text, btn);
+  }
+}
+
+function fallbackCopy(text, btn) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  document.body.appendChild(ta);
+  ta.select();
+  document.execCommand('copy');
+  document.body.removeChild(ta);
+  btn.textContent = '✅ Текст отчёта скопирован!';
+}
+
+function downloadExcel() {
+  const header = ['№', 'Секция', 'Помещение', 'Статус ПНР', 'Выполнение', 'Кто последний изменил', 'Время', 'Осталось выполнить', 'Комментарий'];
+  const rowsData = rooms.map((r, i) => {
+    const doneItems = r.items.filter(x => x.done).length;
+    const total = r.items.length;
+    const pct = r.locked ? '0%' : Math.round((doneItems / total) * 100) + '%';
+    const status = r.locked ? 'Нет доступа' : (doneItems === total ? 'ПНР выполнены' : (doneItems > 0 ? 'В работе' : 'Не начато (0%)'));
+    const missing = r.items.filter(x => !x.done).map(x => x.name).join(', ');
+    const comm = getRoomCommentsSummary(r);
+    return [
+      i + 1,
+      r.sec,
+      r.id,
+      status,
+      pct,
+      r.lastBy || '—',
+      r.lastAt || '—',
+      r.locked ? 'Нет доступа в помещение' : (missing || 'Выполнено в полном объёме'),
+      comm || '—'
+    ];
+  });
+
+  const detailHeader = ['Секция', 'Помещение', 'Оборудование', 'Статус ПНР', 'Комментарий', 'Кто изменил', 'Время'];
+  const detailRows = [];
+  rooms.forEach(r => {
+    r.items.forEach(it => {
+      detailRows.push([
+        r.sec,
+        r.id,
+        it.name,
+        r.locked ? 'Нет доступа' : (it.done ? 'Выполнено' : 'Не выполнено'),
+        (it.comment && it.comment.trim()) ? it.comment.trim() : '—',
+        it.by || '—',
+        it.at || '—'
+      ]);
+    });
+  });
+
+  if (typeof XLSX !== 'undefined') {
+    const wb = XLSX.utils.book_new();
+    const ws1 = XLSX.utils.aoa_to_sheet([header, ...rowsData]);
+    const ws2 = XLSX.utils.aoa_to_sheet([detailHeader, ...detailRows]);
+    XLSX.utils.book_append_sheet(wb, ws1, 'Сводка по помещениям');
+    XLSX.utils.book_append_sheet(wb, ws2, 'Детализация и комментарии');
+    const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'base64' });
+    const link = document.createElement('a');
+    link.href = 'data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,' + wbout;
+    link.download = 'Отчет_ПНР_Ривер_АУГПТ.xlsx';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    return;
+  }
+
+  let tableHtml = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8"></head><body><table border="1">';
+  tableHtml += '<tr>' + header.map(h => `<th>${h}</th>`).join('') + '</tr>';
+  rowsData.forEach(r => {
+    tableHtml += '<tr>' + r.map(c => `<td>${c}</td>`).join('') + '</tr>';
+  });
+  tableHtml += '</table></body></html>';
+  const link = document.createElement('a');
+  link.href = 'data:application/vnd.ms-excel;charset=utf-8,' + encodeURIComponent(tableHtml);
+  link.download = 'Отчет_ПНР_Ривер_АУГПТ.xls';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
+renderList();
+</script>
+</body>
+</html>
