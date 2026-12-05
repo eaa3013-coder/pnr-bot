@@ -47,9 +47,11 @@
   .bottom-bar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--card); padding: 10px 12px; box-shadow: 0 -2px 10px rgba(0,0,0,0.15); display: flex; gap: 8px; z-index: 999; }
   .primary-btn { flex: 1; background: #2b6cb0; color: #ffffff; border: none; padding: 13px; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; }
   .secondary-btn { flex: 1; background: #2f855a; color: #ffffff; border: none; padding: 13px; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; }
-  .report-box { background: var(--card); padding: 12px; border-radius: 10px; font-size: 13px; line-height: 1.45; white-space: pre-wrap; border: 1px solid rgba(128,128,128,0.2); margin-bottom: 12px; user-select: all; }
+  .warn-btn { flex: 1; background: #b7791f; color: #ffffff; border: none; padding: 13px; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .report-box { width: 100%; min-height: 220px; background: var(--card); color: var(--text); padding: 12px; border-radius: 10px; font-size: 13px; line-height: 1.45; font-family: inherit; border: 1px solid rgba(128,128,128,0.25); margin-bottom: 12px; resize: vertical; }
   .btn-stack { display: flex; flex-direction: column; gap: 8px; }
   .hint-note { font-size: 12px; color: var(--hint); margin-top: 8px; line-height: 1.4; }
+  .status-msg { font-size: 13px; font-weight: 600; color: #38a169; margin-top: 8px; text-align: center; }
 </style>
 </head>
 <body>
@@ -86,12 +88,14 @@
     <button type="button" class="back-btn" onclick="showList()">← К списку</button>
     <h2 style="margin:0;">Отчёт по выполнению ПНР</h2>
   </div>
-  <div class="report-box" id="report-text"></div>
+  <textarea class="report-box" id="report-text" readonly></textarea>
   <div class="btn-stack">
     <button type="button" class="primary-btn" id="copy-btn" onclick="copyReport()">📋 Скопировать текст отчёта</button>
-    <button type="button" class="secondary-btn" onclick="downloadExcel()">📥 Выгрузить файл Excel (.xlsx)</button>
+    <button type="button" class="secondary-btn" onclick="downloadExcel()">📥 Скачать Excel (для браузера)</button>
+    <button type="button" class="warn-btn" onclick="openInBrowser()">🌐 Открыть в браузере для скачивания Excel</button>
   </div>
-  <div class="hint-note">В Excel выгружается сводка по помещениям с отдельной графой «Комментарий» и второй лист с детальным перечнем замечаний по каждому прибору.</div>
+  <div class="status-msg" id="report-status"></div>
+  <div class="hint-note">Встроенное окно Telegram на ПК и iPhone иногда блокирует прямую загрузку файлов. Нажмите «Скопировать текст отчёта» для отправки в чат или «Открыть в браузере», чтобы скачать файл Excel (.xlsx) с двумя листами и графой комментариев.</div>
 </div>
 
 <script>
@@ -314,7 +318,7 @@ function renderDetail() {
     input.className = 'comment-input';
     input.placeholder = 'Комментарий (сломано, не смонтировано, нет связи...)';
     input.value = item.comment || '';
-    input.onchange = (e) => updateComment(iIdx, e.target.value);
+    input.oninput = (e) => updateComment(iIdx, e.target.value);
 
     card.appendChild(top);
     card.appendChild(input);
@@ -421,38 +425,43 @@ function openReport() {
   document.getElementById('list-view').style.display = 'none';
   document.getElementById('detail-view').style.display = 'none';
   document.getElementById('report-view').style.display = 'block';
+  document.getElementById('report-status').textContent = '';
   window.scrollTo(0, 0);
-  document.getElementById('report-text').textContent = buildReportSummary();
+  document.getElementById('report-text').value = buildReportSummary();
 }
 
 function copyReport() {
-  const text = document.getElementById('report-text').textContent;
-  const btn = document.getElementById('copy-btn');
+  const box = document.getElementById('report-text');
+  const text = box.value;
+  const statusEl = document.getElementById('report-status');
+  box.focus();
+  box.select();
+  box.setSelectionRange(0, 99999);
+  try {
+    document.execCommand('copy');
+    statusEl.textContent = '✅ Текст отчёта скопирован! Можете вставить в любой чат.';
+  } catch (e) {}
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(text).then(() => {
-      btn.textContent = '✅ Скопировано в буфер!';
-      setTimeout(() => { btn.textContent = '📋 Скопировать текст отчёта'; }, 2500);
-    }).catch(() => fallbackCopy(text, btn));
-  } else {
-    fallbackCopy(text, btn);
+      statusEl.textContent = '✅ Текст отчёта скопирован! Можете вставить в любой чат.';
+    }).catch(() => {});
   }
 }
 
-function fallbackCopy(text, btn) {
-  const ta = document.createElement('textarea');
-  ta.value = text;
-  document.body.appendChild(ta);
-  ta.select();
-  document.execCommand('copy');
-  document.body.removeChild(ta);
-  btn.textContent = '✅ Скопировано!';
-  setTimeout(() => { btn.textContent = '📋 Скопировать текст отчёта'; }, 2500);
+function openInBrowser() {
+  const url = window.location.href;
+  if (tg && tg.openLink) {
+    tg.openLink(url);
+  } else {
+    window.open(url, '_blank');
+  }
 }
 
 function downloadExcel() {
+  const statusEl = document.getElementById('report-status');
   try {
     if (typeof XLSX === 'undefined') {
-      alert('Библиотека Excel загружается, проверьте интернет и нажмите ещё раз.');
+      statusEl.textContent = '⚠️ Библиотека Excel ещё грузится. Попробуйте через 3 секунды.';
       return;
     }
     const summaryRows = rooms.map((r, i) => {
@@ -501,8 +510,9 @@ function downloadExcel() {
     XLSX.utils.book_append_sheet(wb, ws2, 'Детализация и комментарии');
 
     XLSX.writeFile(wb, 'Отчет_ПНР_Ривер_АУГПТ.xlsx');
+    statusEl.textContent = '✅ Запрос на сохранение Excel отправлен. Если файл не скачался внутри Telegram, нажмите «Открыть в браузере».';
   } catch (err) {
-    alert('Ошибка выгрузки в окне Telegram: используйте кнопку «Скопировать текст отчёта» или откройте ссылку в обычном браузере.');
+    statusEl.textContent = '⚠️ Telegram блокирует скачивание: нажмите «Скопировать текст отчёта» или «Открыть в браузере».';
   }
 }
 
