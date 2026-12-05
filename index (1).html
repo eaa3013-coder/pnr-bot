@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Выполнение ПНР — АУГПТ</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #f4f7fa);
+    --card: var(--tg-theme-secondary-bg-color, #ffffff);
+    --text: var(--tg-theme-text-color, #1a202c);
+    --hint: var(--tg-theme-hint-color, #718096);
+    --btn: var(--tg-theme-button-color, #1b365d);
+    --btn-text: var(--tg-theme-button-text-color, #ffffff);
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 12px 12px 84px; }
+  h2 { font-size: 18px; margin: 4px 0 12px; color: var(--text); }
+  .stats { display: flex; gap: 8px; margin-bottom: 14px; }
+  .stat-box { flex: 1; background: var(--card); padding: 10px; border-radius: 10px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+  .stat-num { font-size: 18px; font-weight: 700; }
+  .stat-lbl { font-size: 11px; color: var(--hint); margin-top: 2px; }
+  .sec-title { font-size: 13px; font-weight: 700; color: var(--hint); margin: 14px 0 6px; text-transform: uppercase; }
+  .room-card { background: var(--card); padding: 12px 14px; border-radius: 10px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 2px rgba(0,0,0,0.06); cursor: pointer; }
+  .room-name { font-weight: 600; font-size: 15px; }
+  .room-sub { font-size: 12px; color: var(--hint); margin-top: 2px; }
+  .badge { font-size: 13px; font-weight: 700; padding: 4px 8px; border-radius: 6px; background: #edf2f7; color: #2d3748; white-space: nowrap; }
+  .badge.done { background: #c6f6d5; color: #22543d; }
+  .badge.locked { background: #fed7d7; color: #822727; }
+  .item-row { background: var(--card); padding: 12px; border-radius: 10px; margin-bottom: 8px; display: flex; align-items: center; gap: 12px; cursor: pointer; }
+  .item-row input[type="checkbox"] { width: 22px; height: 22px; accent-color: #2b6cb0; flex-shrink: 0; }
+  .item-title { font-size: 15px; font-weight: 500; }
+  .top-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .back-btn { background: var(--card); border: none; padding: 8px 12px; border-radius: 8px; font-size: 14px; font-weight: 600; color: var(--text); cursor: pointer; }
+  .lock-toggle { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid rgba(128,128,128,0.25); background: var(--card); color: var(--text); font-weight: 600; margin-bottom: 12px; cursor: pointer; }
+  .bottom-bar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--card); padding: 10px 12px; box-shadow: 0 -2px 10px rgba(0,0,0,0.12); display: flex; gap: 8px; z-index: 10; }
+  .primary-btn { flex: 1; background: var(--btn); color: var(--btn-text); border: none; padding: 12px; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; }
+  .secondary-btn { flex: 1; background: #2f855a; color: #ffffff; border: none; padding: 12px; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; }
+  .report-box { background: var(--card); padding: 12px; border-radius: 10px; font-size: 13px; line-height: 1.45; white-space: pre-wrap; border: 1px solid rgba(128,128,128,0.2); margin-bottom: 12px; user-select: all; }
+  .btn-stack { display: flex; flex-direction: column; gap: 8px; }
+</style>
+</head>
+<body>
+
+<div id="list-view">
+  <h2>Выполнение ПНР — АУГПТ (Ривер)</h2>
+  <div class="stats">
+    <div class="stat-box"><div class="stat-num" id="st-done">0</div><div class="stat-lbl">🔥 ПНР выполнены</div></div>
+    <div class="stat-box"><div class="stat-num" id="st-part">0</div><div class="stat-lbl">⏳ В работе</div></div>
+    <div class="stat-box"><div class="stat-num" id="st-lock">0</div><div class="stat-lbl">🔒 Нет доступа</div></div>
+  </div>
+  <div id="rooms-container"></div>
+  <div class="bottom-bar">
+    <button class="primary-btn" onclick="openReport()">📊 Сформировать отчёт ПНР</button>
+  </div>
+</div>
+
+<div id="detail-view" style="display:none;">
+  <div class="top-bar">
+    <button class="back-btn" onclick="showList()">← Назад</button>
+    <h2 id="detail-title" style="margin:0;"></h2>
+  </div>
+  <button class="lock-toggle" id="lock-btn" onclick="toggleLock()"></button>
+  <div id="items-container"></div>
+</div>
+
+<div id="report-view" style="display:none;">
+  <div class="top-bar">
+    <button class="back-btn" onclick="showList()">← К списку</button>
+    <h2 style="margin:0;">Отчёт по выполнению ПНР</h2>
+  </div>
+  <div class="report-box" id="report-text"></div>
+  <div class="btn-stack">
+    <button class="primary-btn" id="copy-btn" onclick="copyReport()">📋 Скопировать текст отчёта</button>
+    <button class="secondary-btn" onclick="downloadExcel()">📥 Скачать таблицу Excel (.xlsx)</button>
+  </div>
+</div>
+
+<script>
+const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+if (tg) tg.expand();
+
+const defaultRooms = [
+  { id: "П9.2.2", sec: "ЭС-4", locked: false, items: [
+    { name: "2ОП (1 шт.)", done: false }, { name: "ИВЭПР 24", done: false },
+    { name: "АМ-4-R3", done: false }, { name: "АМ-1 (уточнить питание)", done: false }
+  ]},
+  { id: "П9.2.5", sec: "ЭС-4", locked: false, items: [
+    { name: "МПТ-1-R3 (1 шт.)", done: true }, { name: "ЭДУ-ПТ", done: false }, { name: "ИП212-141М (3 шт.)", done: true },
+    { name: "УДП513-10 (1 шт.)", done: true }, { name: "ИО102-26", done: false }, { name: "ОПОП 1-8-05 (АО) (1 шт.)", done: true },
+    { name: "ОПОП 1-8-20 (ГУ) (1 шт.)", done: true }, { name: "ОПОП 1-8-19 (НВ) (1 шт.)", done: true },
+    { name: "ОПОП 124-R3", done: false }, { name: "МГП-ULT", done: false }, { name: "СДУ (кабель)", done: false }, { name: "УПН (4 шт.)", done: false }
+  ]},
+  { id: "П8.2.11", sec: "ЭС-4", locked: false, items: [
+    { name: "МПТ-1-R3 (1 шт.)", done: true }, { name: "ЭДУ-ПТ", done: false }, { name: "ИП212-141М (3 шт.)", done: true },
+    { name: "УДП513-10 (1 шт.)", done: true }, { name: "ИО102-26", done: false }, { name: "ОПОП 1-8-05 (АО) (1 шт.)", done: true },
+    { name: "ОПОП 1-8-20 (ГУ) (1 шт.)", done: true }, { name: "ОПОП 1-8-19 (НВ) (1 шт.)", done: true },
+    { name: "ОПОП 124-R3", done: false }, { name: "МГП-ULT", done: false }, { name: "СДУ (кабель 2)", done: true }, { name: "УПН (4 шт.)", done: false }
+  ]},
+  { id: "П8.2.1", sec: "ЭС-4", locked: false, items: [
+    { name: "МПТ-1-R3 (1 шт.)", done: true }, { name: "ЭДУ-ПТ (1 шт.)", done: true }, { name: "ИП212-141М (3 шт.)", done: true },
+    { name: "УДП513-10 (1 шт.)", done: true }, { name: "ИО102-26", done: false }, { name: "ОПОП 1-8-05 (АО) (1 шт.)", done: true },
+    { name: "ОПОП 1-8-20 (ГУ) (1 шт.)", done: true }, { name: "ОПОП 1-8-19 (НВ) (1 шт.)", done: true },
+    { name: "ОПОП 124-R3", done: false }, { name: "МГП-ULT", done: false }, { name: "СДУ (кабель 2)", done: true }, { name: "УПН (4 шт.)", done: false }
+  ]},
+  { id: "П8.2.5", sec: "ЭС-4", locked: false, items: [
+    { name: "МПТ-1-R3 (1 шт.)", done: true }, { name: "ЭДУ-ПТ (1 шт.)", done: true }, { name: "ИП212-141М (3 шт.)", done: true },
+    { name: "УДП513-10 (1 шт.)", done: true }, { name: "ИО102-26", done: false }, { name: "ОПОП 1-8-05 (АО) (1 шт.)", done: true },
+    { name: "ОПОП 1-8-20 (ГУ) (1 шт.)", done: true }, { name: "ОПОП 1-8-19 (НВ) (1 шт.)", done: true },
+    { name: "ОПОП 124-R3 (1 шт.)", done: true }, { name: "МГП-ULT", done: false }, { name: "СДУ (кабель)", done: false }, { name: "УПН (4 шт.)", done: false }
+  ]},
+  { id: "П8.2.6", sec: "ЭС-4", locked: false, items: [
+    { name: "МПТ-1-R3 (1 шт.)", done: true }, { name: "ЭДУ-ПТ (1 шт.)", done: true }, { name: "ИП212-141М (3 шт.)", done: true },
+    { name: "УДП513-10 (1 шт.)", done: true }, { name: "ИО102-26", done: false }, { name: "ОПОП 1-8-05 (АО) (1 шт.)", done: true },
+    { name: "ОПОП 1-8-20 (ГУ) (1 шт.)", done: true }, { name: "ОПОП 1-8-19 (НВ) (1 шт.)", done: true },
+    { name: "ОПОП 124-R3 (1 шт.)", done: true }, { name: "МГП-ULT", done: false }, { name: "СДУ (кабель 2)", done: true }, { name: "УПН (4 шт.)", done: false }
+  ]},
+  { id: "П8.2.10", sec: "ЭС-4.1", locked: true, items: [
+    { name: "Основной комплект оборудования", done: false }, { name: "УПН (4 шт.)", done: false }
+  ]},
+  { id: "П7.2.6 (ИВЭПР)", sec: "ЭС-3", locked: true, items: [
+    { name: "ИВЭПР 24", done: false }, { name: "АМ-4-R3", done: false }
+  ]},
+  { id: "П7.2.11 (П7.2.16)", sec: "ЭС-3", locked: true, items: [
+    { name: "УДП513-10", done: false }, { name: "ОПОП 1-8-05 (АО) (1 шт.)", done: true }, { name: "ОПОП 1-8-19 (НВ) (1 шт.)", done: true }, { name: "УПН (4 шт.)", done: false }
+  ]},
+  { id: "П7.2.10", sec: "ЭС-3", locked: true, items: [
+    { name: "УДП513-10", done: false }, { name: "ОПОП 1-8-05 (АО) (1 шт.)", done: true }, { name: "ОПОП 1-8-19 (НВ) (1 шт.)", done: true }, { name: "УПН (4 шт.)", done: false }
+  ]},
+  { id: "П7.2.9", sec: "ЭС-3", locked: true, items: [
+    { name: "УДП513-10 (1 шт.)", done: true }, { name: "ОПОП 1-8-05 (АО) (1 шт.)", done: true }, { name: "ОПОП 1-8-19 (НВ) (1 шт.)", done: true }, { name: "УПН (4 шт.)", done: false }
+  ]},
+  { id: "П6.2.2 (ИВЭПР)", sec: "ЭС-2.1", locked: false, items: [
+    { name: "ИВЭПР 24 (1 шт.)", done: true }, { name: "АМ-4-R3 (1 шт.)", done: true }
+  ]},
+  { id: "П6.2.3", sec: "ЭС-2.1", locked: false, items: [
+    { name: "МПТ-1-R3 (1 шт.)", done: true }, { name: "ЭДУ-ПТ (1 шт.)", done: true }, { name: "ИП212-141М (3 шт.)", done: true },
+    { name: "УДП513-10 (1 шт.)", done: true }, { name: "ИО102-26", done: false }, { name: "ОПОП 1-8-05 (АО) (1 шт.)", done: true },
+    { name: "ОПОП 1-8-20 (ГУ) (1 шт.)", done: true }, { name: "ОПОП 1-8-19 (НВ) (1 шт.)", done: true },
+    { name: "ОПОП 124-R3 (1 шт.)", done: true }, { name: "МГП-ULT", done: false }, { name: "СДУ (кабель 2)", done: true }, { name: "УПН (4 шт.)", done: false }
+  ]},
+  { id: "П6.2.4", sec: "ЭС-2.1", locked: false, items: [
+    { name: "МПТ-1-R3 (1 шт.)", done: true }, { name: "ЭДУ-ПТ (1 шт.)", done: true }, { name: "ИП212-141М (3 шт.)", done: true },
+    { name: "УДП513-10 (1 шт.)", done: true }, { name: "ИО102-26 (1 шт.)", done: true }, { name: "ОПОП 1-8-05 (АО) (1 шт.)", done: true },
+    { name: "ОПОП 1-8-20 (ГУ) (1 шт.)", done: true }, { name: "ОПОП 1-8-19 (НВ) (1 шт.)", done: true },
+    { name: "ОПОП 124-R3 (1 шт.)", done: true }, { name: "МГП-ULT", done: false }, { name: "СДУ (кабель 2)", done: true }, { name: "УПН (4 шт.)", done: false }
+  ]},
+  { id: "П6.2.6", sec: "ЭС-2.1", locked: false, items: [
+    { name: "МПТ-1-R3 (1 шт.)", done: true }, { name: "ЭДУ-ПТ (1 шт.)", done: true }, { name: "ИП212-141М (3 шт.)", done: true },
+    { name: "УДП513-10 (1 шт.)", done: true }, { name: "ИО102-26", done: false }, { name: "ОПОП 1-8-05 (АО) (1 шт.)", done: true },
+    { name: "ОПОП 1-8-20 (ГУ) (1 шт.)", done: true }, { name: "ОПОП 1-8-19 (НВ) (1 шт.)", done: true },
+    { name: "ОПОП 124-R3 (1 шт.)", done: true }, { name: "МГП-ULT", done: false }, { name: "СДУ (кабель 2)", done: true }, { name: "УПН (4 шт.)", done: false }
+  ]},
+  { id: "П6.2.11", sec: "ЭС-2", locked: false, items: [
+    { name: "МПТ-1-R3 (1 шт.)", done: true }, { name: "ЭДУ-ПТ (1 шт.)", done: true }, { name: "ИП212-141М (3 шт.)", done: true },
+    { name: "УДП513-10 (1 шт.)", done: true }, { name: "ИО102-26", done: false }, { name: "ОПОП 1-8-05 (АО) (1 шт.)", done: true },
+    { name: "ОПОП 1-8-20 (ГУ) (1 шт.)", done: true }, { name: "ОПОП 1-8-19 (НВ) (1 шт.)", done: true },
+    { name: "ОПОП 124-R3 (1 шт.)", done: true }, { name: "МГП-ULT", done: false }, { name: "СДУ (кабель 2)", done: true }, { name: "УПН (4 шт.)", done: false }
+  ]},
+  { id: "П6.2.12", sec: "ЭС-2", locked: true, items: [
+    { name: "Основной комплект оборудования", done: false }, { name: "УПН (4 шт.)", done: false }
+  ]},
+  { id: "П6.2.13", sec: "ЭС-2", locked: false, items: [
+    { name: "МПТ-1-R3 (1 шт.)", done: true }, { name: "ЭДУ-ПТ (1 шт.)", done: true }, { name: "ИП212-141М (3 шт.)", done: true },
+    { name: "УДП513-10 (2 шт.)", done: true }, { name: "ИО102-26 (2 шт.)", done: true }, { name: "ОПОП 1-8-05 (АО) (2 шт.)", done: true },
+    { name: "ОПОП 1-8-20 (ГУ) (2 шт.)", done: true }, { name: "ОПОП 1-8-19 (НВ) (2 шт.)", done: true },
+    { name: "ОПОП 124-R3 (1 шт.)", done: true }, { name: "МГП-ULT", done: false }, { name: "СДУ (кабель 2)", done: true }, { name: "УПН (7 шт.)", done: false }
+  ]},
+  { id: "П8.2.2", sec: "ЭС-2", locked: false, items: [
+    { name: "МПТ-1-R3 (1 шт.)", done: true }, { name: "ЭДУ-ПТ (1 шт.)", done: true }, { name: "ИП212-141М (3 шт.)", done: true },
+    { name: "УДП513-10 (1 шт.)", done: true }, { name: "ИО102-26", done: false }, { name: "ОПОП 1-8-05 (АО) (1 шт.)", done: true },
+    { name: "ОПОП 1-8-20 (ГУ) (1 шт.)", done: true }, { name: "ОПОП 1-8-19 (НВ) (1 шт.)", done: true },
+    { name: "ОПОП 124-R3 (1 шт.)", done: true }, { name: "МГП-ULT", done: false }, { name: "СДУ (кабель)", done: false }, { name: "УПН (4 шт.)", done: false }
+  ]},
+  { id: "П5.2.24 (ИВЭПР)", sec: "ЭС-2", locked: false, items: [
+    { name: "ИВЭПР 24 (1 шт.)", done: true }, { name: "АМ-4-R3 (1 шт.)", done: true }
+  ]},
+  { id: "П6.2.1", sec: "ЭС-1.1", locked: false, items: [
+    { name: "МПТ-1-R3 (1 шт.)", done: true }, { name: "ЭДУ-ПТ (1 шт.)", done: true }, { name: "ИП212-141М (3 шт.)", done: true },
+    { name: "УДП513-10 (1 шт.)", done: true }, { name: "ИО102-26 (1 шт.)", done: true }, { name: "ОПОП 1-8-05 (АО) (1 шт.)", done: true },
+    { name: "ОПОП 1-8-20 (ГУ) (1 шт.)", done: true }, { name: "ОПОП 1-8-19 (НВ) (1 шт.)", done: true },
+    { name: "ОПОП 124-R3 (1 шт.)", done: true }, { name: "МГП-ULT", done: false }, { name: "СДУ (кабель 2)", done: true }, { name: "УПН (4 шт.)", done: false }
+  ]},
+  { id: "П5.2.1", sec: "ЭС-1", locked: false, items: [
+    { name: "МПТ-1-R3 (1 шт.)", done: true }, { name: "ЭДУ-ПТ (1 шт.)", done: true }, { name: "ИП212-141М (3 шт.)", done: true },
+    { name: "УДП513-10 (1 шт.)", done: true }, { name: "ИО102-26", done: false }, { name: "ОПОП 1-8-05 (АО) (1 шт.)", done: true },
+    { name: "ОПОП 1-8-20 (ГУ) (1 шт.)", done: true }, { name: "ОПОП 1-8-19 (НВ) (1 шт.)", done: true },
+    { name: "ОПОП 124-R3 (1 шт.)", done: true }, { name: "МГП-ULT", done: false }, { name: "СДУ (кабель 2)", done: true }, { name: "УПН (4 шт.)", done: false }
+  ]},
+  { id: "П5.2.3", sec: "ЭС-1", locked: false, items: [
+    { name: "МПТ-1-R3 (1 шт.)", done: true }, { name: "ЭДУ-ПТ (1 шт.)", done: true }, { name: "ИП212-141М (3 шт.)", done: true },
+    { name: "УДП513-10 (1 шт.)", done: true }, { name: "ИО102-26", done: false }, { name: "ОПОП 1-8-05 (АО) (1 шт.)", done: true },
+    { name: "ОПОП 1-8-20 (ГУ) (1 шт.)", done: true }, { name: "ОПОП 1-8-19 (НВ) (1 шт.)", done: true },
+    { name: "ОПОП 124-R3 (1 шт.)", done: true }, { name: "МГП-ULT", done: false }, { name: "СДУ (кабель 2)", done: true }, { name: "УПН (4 шт.)", done: false }
+  ]},
+  { id: "П5.2.19", sec: "ЭС-1", locked: false, items: [
+    { name: "МПТ-1-R3 (1 шт.)", done: true }, { name: "ЭДУ-ПТ (1 шт.)", done: true }, { name: "ИП212-141М (3 шт.)", done: true },
+    { name: "УДП513-10 (1 шт.)", done: true }, { name: "ИО102-26", done: false }, { name: "ОПОП 1-8-05 (АО) (1 шт.)", done: true },
+    { name: "ОПОП 1-8-20 (ГУ) (1 шт.)", done: true }, { name: "ОПОП 1-8-19 (НВ) (1 шт.)", done: true },
+    { name: "ОПОП 124-R3 (1 шт.)", done: true }, { name: "МГП-ULT", done: false }, { name: "СДУ (кабель 2)", done: true }, { name: "УПН (4 шт.)", done: false }
+  ]},
+  { id: "П5.2.5", sec: "ЭС-1", locked: false, items: [
+    { name: "МПТ-1-R3 (1 шт.)", done: true }, { name: "ЭДУ-ПТ (1 шт.)", done: true }, { name: "ИП212-141М (3 шт.)", done: true },
+    { name: "УДП513-10 (1 шт.)", done: true }, { name: "ИО102-26", done: false }, { name: "ОПОП 1-8-05 (АО) (1 шт.)", done: true },
+    { name: "ОПОП 1-8-20 (ГУ) (1 шт.)", done: true }, { name: "ОПОП 1-8-19 (НВ) (1 шт.)", done: true },
+    { name: "ОПОП 124-R3 (1 шт.)", done: true }, { name: "МГП-ULT", done: false }, { name: "СДУ (кабель 2)", done: true }, { name: "УПН (4 шт.)", done: false }
+  ]},
+  { id: "П5.2.6", sec: "ЭС-1", locked: false, items: [
+    { name: "МПТ-1-R3 (1 шт.)", done: true }, { name: "ЭДУ-ПТ (1 шт.)", done: true }, { name: "ИП212-141М (3 шт.)", done: true },
+    { name: "УДП513-10 (1 шт.)", done: true }, { name: "ИО102-26", done: false }, { name: "ОПОП 1-8-05 (АО) (1 шт.)", done: true },
+    { name: "ОПОП 1-8-20 (ГУ) (1 шт.)", done: true }, { name: "ОПОП 1-8-19 (НВ) (1 шт.)", done: true },
+    { name: "ОПОП 124-R3 (1 шт.)", done: true }, { name: "МГП-ULT", done: false }, { name: "СДУ (кабель 2)", done: true }, { name: "УПН (4 шт.)", done: false }
+  ]},
+  { id: "П10.2.6 (ИВЭПР)", sec: "ЭС-5", locked: false, items: [
+    { name: "ИВЭПР 24 (1 шт.)", done: true }, { name: "АМ-4-R3 (1 шт.)", done: true }
+  ]},
+  { id: "П10.2.7", sec: "ЭС-5", locked: true, items: [
+    { name: "МГП-ULT", done: false }, { name: "УПН (4 шт.)", done: false }
+  ]},
+  { id: "П10.2.4", sec: "ЭС-5", locked: true, items: [
+    { name: "МГП-ULT", done: false }, { name: "УПН (4 шт.)", done: false }
+  ]},
+  { id: "П10.2.3", sec: "ЭС-5", locked: false, items: [
+    { name: "МПТ-1-R3 (1 шт.)", done: true }, { name: "ЭДУ-ПТ (1 шт.)", done: true }, { name: "ИП212-141М (3 шт.)", done: true },
+    { name: "УДП513-10 (1 шт.)", done: true }, { name: "ИО102-26 (1 шт.)", done: true }, { name: "ОПОП 1-8-05 (АО) (1 шт.)", done: true },
+    { name: "ОПОП 1-8-20 (ГУ) (1 шт.)", done: true }, { name: "ОПОП 1-8-19 (НВ) (1 шт.)", done: true },
+    { name: "ОПОП 124-R3 (1 шт.)", done: true }, { name: "МГП-ULT", done: false }, { name: "СДУ (кабель 2)", done: true }, { name: "УПН (4 шт.)", done: false }
+  ]},
+  { id: "П10.2.2", sec: "ЭС-5", locked: true, items: [
+    { name: "Основной комплект оборудования", done: false }, { name: "УПН (4 шт.)", done: false }
+  ]},
+  { id: "П10.2.1", sec: "ЭС-5", locked: true, items: [
+    { name: "Основной комплект оборудования", done: false }, { name: "УПН (4 шт.)", done: false }
+  ]},
+  { id: "П10.2.13", sec: "ЭС-5", locked: false, items: [
+    { name: "МПТ-1-R3 (1 шт.)", done: true }, { name: "ЭДУ-ПТ (1 шт.)", done: true }, { name: "ИП212-141М (3 шт.)", done: true },
+    { name: "УДП513-10 (1 шт.)", done: true }, { name: "ИО102-26 (1 шт.)", done: true }, { name: "ОПОП 1-8-05 (АО) (1 шт.)", done: true },
+    { name: "ОПОП 1-8-20 (ГУ) (1 шт.)", done: true }, { name: "ОПОП 1-8-19 (НВ) (1 шт.)", done: true },
+    { name: "ОПОП 124-R3 (1 шт.)", done: true }, { name: "МГП-ULT", done: false }, { name: "СДУ (кабель 2)", done: true }, { name: "УПН (4 шт.)", done: false }
+  ]}
+];
+
+let rooms = JSON.parse(localStorage.getItem('pnr_river_exec_v2') || localStorage.getItem('pnr_river_v1')) || defaultRooms;
+let currentIdx = null;
+
+function save() {
+  localStorage.setItem('pnr_river_exec_v2', JSON.stringify(rooms));
+}
+
+function renderList() {
+  const container = document.getElementById('rooms-container');
+  container.innerHTML = '';
+  let doneCount = 0, partCount = 0, lockCount = 0;
+  let lastSec = '';
+
+  rooms.forEach((r, idx) => {
+    const doneItems = r.items.filter(i => i.done).length;
+    const total = r.items.length;
+    const isComplete = !r.locked && doneItems === total;
+    const pct = Math.round((doneItems / total) * 100);
+
+    if (r.locked) lockCount++;
+    else if (isComplete) doneCount++;
+    else partCount++;
+
+    if (r.sec !== lastSec) {
+      const h = document.createElement('div');
+      h.className = 'sec-title';
+      h.textContent = 'Секция ' + r.sec;
+      container.appendChild(h);
+      lastSec = r.sec;
+    }
+
+    const card = document.createElement('div');
+    card.className = 'room-card';
+    card.onclick = () => openRoom(idx);
+
+    const fire = isComplete ? '🔥 ' : (r.locked ? '🔒 ' : '');
+    const badgeClass = isComplete ? 'badge done' : (r.locked ? 'badge locked' : 'badge');
+    const badgeText = r.locked ? 'Нет доступа' : `${pct}% (${doneItems}/${total})`;
+
+    card.innerHTML = `
+      <div>
+        <div class="room-name">${fire}${r.id}</div>
+        <div class="room-sub">${isComplete ? 'ПНР выполнены' : (r.locked ? 'Доступ закрыт' : 'Осталось выполнить: ' + (total - doneItems))}</div>
+      </div>
+      <div class="${badgeClass}">${badgeText}</div>
+    `;
+    container.appendChild(card);
+  });
+
+  document.getElementById('st-done').textContent = doneCount;
+  document.getElementById('st-part').textContent = partCount;
+  document.getElementById('st-lock').textContent = lockCount;
+}
+
+function openRoom(idx) {
+  currentIdx = idx;
+  document.getElementById('list-view').style.display = 'none';
+  document.getElementById('report-view').style.display = 'none';
+  document.getElementById('detail-view').style.display = 'block';
+  renderDetail();
+}
+
+function renderDetail() {
+  const r = rooms[currentIdx];
+  const doneItems = r.items.filter(i => i.done).length;
+  const isComplete = !r.locked && doneItems === r.items.length;
+  document.getElementById('detail-title').textContent = (isComplete ? '🔥 ' : '') + r.id;
+
+  const lockBtn = document.getElementById('lock-btn');
+  lockBtn.textContent = r.locked ? '🔓 Открыть доступ в помещение' : '🔒 Отметить: Нет доступа в помещение';
+
+  const container = document.getElementById('items-container');
+  container.innerHTML = '';
+
+  r.items.forEach((item, iIdx) => {
+    const row = document.createElement('label');
+    row.className = 'item-row';
+    row.innerHTML = `
+      <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleItem(${iIdx})">
+      <span class="item-title" style="${item.done ? 'text-decoration:line-through;opacity:0.6;' : ''}">${item.name}</span>
+    `;
+    container.appendChild(row);
+  });
+}
+
+function toggleItem(iIdx) {
+  rooms[currentIdx].items[iIdx].done = !rooms[currentIdx].items[iIdx].done;
+  if (rooms[currentIdx].items[iIdx].done) rooms[currentIdx].locked = false;
+  save();
+  renderDetail();
+}
+
+function toggleLock() {
+  rooms[currentIdx].locked = !rooms[currentIdx].locked;
+  save();
+  renderDetail();
+}
+
+function showList() {
+  document.getElementById('detail-view').style.display = 'none';
+  document.getElementById('report-view').style.display = 'none';
+  document.getElementById('list-view').style.display = 'block';
+  renderList();
+}
+
+function buildReportText() {
+  const total = rooms.length;
+  const doneList = [];
+  const partList = [];
+  const lockList = [];
+
+  rooms.forEach(r => {
+    const d = r.items.filter(x => x.done).length;
+    const t = r.items.length;
+    const pct = Math.round((d / t) * 100);
+    if (r.locked) {
+      lockList.push(r.id);
+    } else if (d === t) {
+      doneList.push(r.id);
+    } else {
+      partList.push(`${r.id} (${pct}%)`);
+    }
+  });
+
+  const pDone = ((doneList.length / total) * 100).toFixed(1).replace('.', ',');
+  const pPart = ((partList.length / total) * 100).toFixed(1).replace('.', ',');
+  const pLock = ((lockList.length / total) * 100).toFixed(1).replace('.', ',');
+  const today = new Date().toLocaleDateString('ru-RU');
+
+  return `Отчёт по выполнению ПНР (система АУГПТ)
+Объект: «Ривер» (г. Москва, ул. М. Филевская, вл. 46)
+Дата: ${today}
+
+` +
+    `🔥 ПНР выполнены в полном объёме — ${doneList.length} из ${total} (${pDone}%):
+${doneList.length ? doneList.join(', ') : 'нет'}
+
+` +
+    `⏳ В работе (не завершены) — ${partList.length} из ${total} (${pPart}%):
+${partList.length ? partList.join(', ') : 'нет'}
+
+` +
+    `🔒 Нет доступа — ${lockList.length} из ${total} (${pLock}%):
+${lockList.length ? lockList.join(', ') : 'нет'}`;
+}
+
+function openReport() {
+  document.getElementById('list-view').style.display = 'none';
+  document.getElementById('detail-view').style.display = 'none';
+  document.getElementById('report-view').style.display = 'block';
+  document.getElementById('report-text').textContent = buildReportText();
+  document.getElementById('copy-btn').textContent = '📋 Скопировать текст отчёта';
+}
+
+function copyReport() {
+  const text = document.getElementById('report-text').textContent;
+  const btn = document.getElementById('copy-btn');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => {
+      btn.textContent = '✅ Текст отчёта скопирован!';
+    }).catch(() => fallbackCopy(text, btn));
+  } else {
+    fallbackCopy(text, btn);
+  }
+}
+
+function fallbackCopy(text, btn) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  document.body.appendChild(ta);
+  ta.select();
+  document.execCommand('copy');
+  document.body.removeChild(ta);
+  btn.textContent = '✅ Текст отчёта скопирован!';
+}
+
+function downloadExcel() {
+  if (typeof XLSX === 'undefined') {
+    alert('Библиотека Excel ещё загружается, попробуйте через 2 секунды.');
+    return;
+  }
+  const rows = rooms.map((r, i) => {
+    const doneItems = r.items.filter(x => x.done).length;
+    const total = r.items.length;
+    const pct = r.locked ? '0%' : Math.round((doneItems / total) * 100) + '%';
+    const status = r.locked ? 'Нет доступа' : (doneItems === total ? 'ПНР выполнены' : 'В работе');
+    const missing = r.items.filter(x => !x.done).map(x => x.name).join(', ');
+    return {
+      '№': i + 1,
+      'Секция': r.sec,
+      'Помещение': r.id,
+      'Статус ПНР': status,
+      'Выполнение': pct,
+      'Осталось выполнить': r.locked ? 'Нет доступа в помещение' : (missing || 'Выполнено в полном объёме')
+    };
+  });
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Выполнение ПНР');
+
+  try {
+    const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+    const blob = new Blob([wbout], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'Отчет_Выполнение_ПНР_Ривер_АУГПТ.xlsx';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  } catch (e) {
+    XLSX.writeFile(wb, 'Отчет_Выполнение_ПНР_Ривер_АУГПТ.xlsx');
+  }
+}
+
+renderList();
+</script>
+</body>
+</html>
