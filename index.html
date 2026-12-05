@@ -92,10 +92,10 @@
   <div class="btn-stack">
     <button type="button" class="primary-btn" id="copy-btn" onclick="copyReport()">📋 Скопировать текст отчёта</button>
     <button type="button" class="secondary-btn" onclick="downloadExcel()">📥 Скачать Excel (матрица по столбцам)</button>
-    <button type="button" class="warn-btn" onclick="openInBrowser()">🌐 Открыть в браузере для скачивания Excel</button>
+    <button type="button" class="warn-btn" onclick="openInBrowser()">🌐 Открыть в браузере (с текущими данными)</button>
   </div>
   <div class="status-msg" id="report-status"></div>
-  <div class="hint-note">В Excel выгружается сводная таблица с разбивкой оборудования по столбцам: зелёная подсветка — ПНР выполнены, жёлтая — есть комментарий/замечание, серая — не предусмотрено проектом.</div>
+  <div class="hint-note">Кнопка «Открыть в браузере» автоматически передаёт все ваши текущие галочки и комментарии из Telegram в Chrome/Safari для мгновенного скачивания цветного Excel (.xlsx).</div>
 </div>
 
 <script>
@@ -199,9 +199,9 @@ const rawRooms = [
 ];
 
 const STORAGE_KEY = 'pnr_river_v5';
-let rooms = JSON.parse(localStorage.getItem(STORAGE_KEY));
-if (!rooms || !Array.isArray(rooms) || rooms.length === 0) {
-  rooms = rawRooms.map(r => ({
+
+function makeDefaultRooms() {
+  return rawRooms.map(r => ({
     id: r.id,
     sec: r.sec,
     locked: false,
@@ -209,6 +209,69 @@ if (!rooms || !Array.isArray(rooms) || rooms.length === 0) {
     lastAt: '',
     items: mkItems(r.items)
   }));
+}
+
+function encodeStateToHash(roomsArr) {
+  try {
+    const compact = roomsArr.map(r => [
+      r.locked ? 1 : 0,
+      r.lastBy || '',
+      r.lastAt || '',
+      r.items.map(it => [it.done ? 1 : 0, it.comment || '', it.by || '', it.at || ''])
+    ]);
+    const json = JSON.stringify({ u: getOperatorName(), d: compact });
+    const bytes = new TextEncoder().encode(json);
+    let bin = '';
+    bytes.forEach(b => { bin += String.fromCharCode(b); });
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  } catch (e) {
+    return '';
+  }
+}
+
+function decodeStateFromHash() {
+  try {
+    const hash = window.location.hash || '';
+    const m = hash.match(/state=([A-Za-z0-9\-_]+)/);
+    if (!m) return false;
+    let b64 = m[1].replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const parsed = JSON.parse(new TextDecoder().decode(bytes));
+    if (!parsed || !Array.isArray(parsed.d)) return false;
+
+    const base = makeDefaultRooms();
+    parsed.d.forEach((rData, rIdx) => {
+      if (!base[rIdx]) return;
+      base[rIdx].locked = !!rData[0];
+      base[rIdx].lastBy = rData[1] || '';
+      base[rIdx].lastAt = rData[2] || '';
+      if (Array.isArray(rData[3])) {
+        rData[3].forEach((itData, iIdx) => {
+          if (!base[rIdx].items[iIdx]) return;
+          base[rIdx].items[iIdx].done = !!itData[0];
+          base[rIdx].items[iIdx].comment = itData[1] || '';
+          base[rIdx].items[iIdx].by = itData[2] || '';
+          base[rIdx].items[iIdx].at = itData[3] || '';
+        });
+      }
+    });
+    if (parsed.u) localStorage.setItem('pnr_operator_name', parsed.u);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(base));
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+const importedFromUrl = decodeStateFromHash();
+
+let rooms = JSON.parse(localStorage.getItem(STORAGE_KEY));
+if (!rooms || !Array.isArray(rooms) || rooms.length === 0) {
+  rooms = makeDefaultRooms();
 }
 let currentIdx = null;
 
@@ -463,11 +526,13 @@ function copyReport() {
 }
 
 function openInBrowser() {
-  const url = window.location.href;
+  const encoded = encodeStateToHash(rooms);
+  const baseUrl = window.location.origin + window.location.pathname + window.location.search;
+  const fullUrl = encoded ? `${baseUrl}#state=${encoded}&dl=1` : `${baseUrl}#dl=1`;
   if (tg && tg.openLink) {
-    tg.openLink(url);
+    tg.openLink(fullUrl);
   } else {
-    window.open(url, '_blank');
+    window.open(fullUrl, '_blank');
   }
 }
 
@@ -642,13 +707,18 @@ function downloadExcel() {
     XLSX.utils.book_append_sheet(wb, ws2, "Детализация по приборам");
 
     XLSX.writeFile(wb, "Отчет_ПНР_Ривер_АУГПТ.xlsx");
-    statusEl.textContent = "✅ Файл Excel с цветовой подсветкой сформирован. Если в Telegram не скачался, нажмите «Открыть в браузере».";
+    statusEl.textContent = "✅ Файл Excel с цветовой подсветкой сформирован!";
   } catch (err) {
-    statusEl.textContent = "⚠️ Telegram блокирует скачивание: нажмите «Открыть в браузере» для загрузки Excel.";
+    statusEl.textContent = "⚠️ Нажмите «Открыть в браузере (с текущими данными)» для загрузки Excel.";
   }
 }
 
 renderList();
+
+if (importedFromUrl) {
+  openReport();
+  setTimeout(downloadExcel, 600);
+}
 </script>
 </body>
 </html>
