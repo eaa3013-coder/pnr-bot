@@ -22,8 +22,19 @@
   .stat-box { flex: 1; background: var(--card); padding: 10px 6px; border-radius: 10px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
   .stat-num { font-size: 18px; font-weight: 700; }
   .stat-lbl { font-size: 11px; color: var(--hint); margin-top: 2px; }
-  .user-bar { background: var(--card); padding: 8px 12px; border-radius: 10px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--hint); }
+  .user-bar { background: var(--card); padding: 8px 12px; border-radius: 10px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--hint); }
   .user-bar button { background: rgba(128,128,128,0.15); border: none; color: var(--text); padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer; }
+  .sync-bar { background: var(--card); padding: 8px 10px; border-radius: 10px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.06); border-left: 4px solid #a0aec0; }
+  .sync-bar.ok { border-left-color: #38a169; }
+  .sync-bar.bad { border-left-color: #d69e2e; }
+  .sync-bar.err { border-left-color: #e53e3e; }
+  .sync-status { font-size: 12px; color: var(--hint); line-height: 1.3; flex: 1; }
+  .sync-bar.ok .sync-status { color: #2f855a; }
+  .sync-bar.bad .sync-status { color: #b7791f; }
+  .sync-bar.err .sync-status { color: #c53030; font-weight: 600; }
+  .sync-btn { background: rgba(128,128,128,0.15); border: none; color: var(--text); padding: 6px 9px; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+  .sync-btn:disabled { opacity: 0.5; cursor: default; }
+  .report-warn { background: #fefcbf; color: #744210; border: 1px solid #ecc94b; border-radius: 8px; padding: 9px 11px; font-size: 12px; line-height: 1.4; margin-bottom: 10px; display: none; }
   .sec-title { font-size: 13px; font-weight: 700; color: var(--hint); margin: 14px 0 6px; text-transform: uppercase; }
   .room-card { background: var(--card); padding: 12px 14px; border-radius: 10px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 10px; box-shadow: 0 1px 2px rgba(0,0,0,0.06); cursor: pointer; }
   .room-name { font-weight: 600; font-size: 15px; }
@@ -51,13 +62,15 @@
   .report-box { width: 100%; min-height: 200px; background: var(--card); color: var(--text); padding: 12px; border-radius: 10px; font-size: 13px; line-height: 1.45; font-family: inherit; border: 1px solid rgba(128,128,128,0.25); margin-bottom: 12px; resize: vertical; }
   .btn-stack { display: flex; flex-direction: column; gap: 8px; }
   .hint-note { font-size: 12px; color: var(--hint); margin-top: 8px; line-height: 1.4; }
-  .sync-status { font-size: 12px; color: var(--hint); margin: -4px 0 10px; }
-  .sync-status.ok { color: #38a169; }
-  .sync-status.bad { color: #d69e2e; }
   .status-msg { font-size: 13px; font-weight: 600; color: #38a169; margin-top: 8px; text-align: center; }
 </style>
 </head>
 <body>
+
+<div class="sync-bar" id="sync-bar">
+  <div class="sync-status" id="sync-status"></div>
+  <button type="button" class="sync-btn" id="sync-now-btn" onclick="manualSync()">🔄 Синхр.</button>
+</div>
 
 <div id="list-view">
   <h2>Выполнение ПНР — АУГПТ (Ривер)</h2>
@@ -65,7 +78,6 @@
     <span>Исполнитель: <strong id="current-user-label">Не указан</strong></span>
     <button type="button" onclick="changeUserName()">✏️ Изменить ФИО</button>
   </div>
-  <div class="sync-status" id="sync-status"></div>
   <div class="stats">
     <div class="stat-box"><div class="stat-num" id="st-done">0</div><div class="stat-lbl">🔥 Выполнено</div></div>
     <div class="stat-box"><div class="stat-num" id="st-part">0</div><div class="stat-lbl">⏳ В работе</div></div>
@@ -93,6 +105,7 @@
     <button type="button" class="back-btn" onclick="showList()">← К списку</button>
     <h2 style="margin:0;">Отчёт по выполнению ПНР</h2>
   </div>
+  <div class="report-warn" id="report-sync-warn"></div>
   <textarea class="report-box" id="report-text" readonly></textarea>
   <div class="btn-stack">
     <button type="button" class="primary-btn" id="copy-btn" onclick="copyReport()">📋 Скопировать текст отчёта</button>
@@ -144,6 +157,15 @@ function nowStamp() {
   const hh = String(d.getHours()).padStart(2, '0');
   const min = String(d.getMinutes()).padStart(2, '0');
   return `${dd}.${mm} ${hh}:${min}`;
+}
+
+function nowHHMM() {
+  const d = new Date();
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
+
+function makeEventId() {
+  return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
 }
 
 function mkItems(names) {
@@ -277,7 +299,8 @@ function decodeStateFromHash() {
 
 const importedFromUrl = decodeStateFromHash();
 
-let rooms = JSON.parse(localStorage.getItem(STORAGE_KEY));
+let rooms = null;
+try { rooms = JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch (e) { rooms = null; }
 if (!rooms || !Array.isArray(rooms) || rooms.length === 0) {
   rooms = makeDefaultRooms();
 }
@@ -287,112 +310,339 @@ function save() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(rooms));
 }
 
-// ===== Синхронизация с сервером (мост в YouGile) =====
-// Адрес моста (туннель на ПК с ботом). Пусто = только локальный режим, как раньше.
+// ===== Надёжная офлайн-синхронизация с сервером (мост в YouGile) =====
+// Адрес моста (туннель или постоянный VPS). Пусто = только локальный режим.
 const API_BASE = 'https://ribcage-zeppelin-renovator.ngrok-free.dev';
 const OUTBOX_KEY = 'pnr_outbox_v1';
+const PENDING_COMMENTS_KEY = 'pnr_pending_comments_v1';
+const FETCH_TIMEOUT_MS = 8000;
+const COMMENT_DEBOUNCE_MS = 2500;
+const BATCH_SIZE = 50;
+
 let outbox = [];
-try { outbox = JSON.parse(localStorage.getItem(OUTBOX_KEY)) || []; } catch (e) { outbox = []; }
-let syncOnline = false, flushing = false;
-const pendingComments = {};
+try {
+  const loaded = JSON.parse(localStorage.getItem(OUTBOX_KEY));
+  if (Array.isArray(loaded)) {
+    outbox = loaded.map(ev => {
+      if (ev && !ev.eid) ev.eid = makeEventId();
+      if (ev && !ev.ts) ev.ts = Date.now();
+      return ev;
+    });
+  }
+} catch (e) { outbox = []; }
+
+// Восстанавливаем недоотправленные комментарии, если Telegram закрыл приложение до таймера
+try {
+  const savedPending = JSON.parse(localStorage.getItem(PENDING_COMMENTS_KEY));
+  if (savedPending && typeof savedPending === 'object') {
+    Object.values(savedPending).forEach(p => {
+      if (p && p.room != null && p.item != null) {
+        enqueueEvent({
+          room: p.room,
+          item: p.item,
+          comment: p.comment || '',
+          by: p.by || getOperatorName(),
+          at: p.at || nowStamp(),
+          ts: p.ts || Date.now()
+        });
+      }
+    });
+    localStorage.removeItem(PENDING_COMMENTS_KEY);
+  }
+} catch (e) {}
+
+const pendingComments = {}; // k -> { room, item, comment, by, at, ts, t }
+let syncOnline = false;
+let flushing = false;
+let pulling = false;
+let lastSyncAt = '';
+let lastSyncError = null; // null | 401 | 403 | 'timeout' | 'network' | number
 
 function syncEnabled() { return !!(API_BASE && tg && tg.initData); }
 function saveOutbox() { localStorage.setItem(OUTBOX_KEY, JSON.stringify(outbox)); }
 
-function setSyncStatus() {
-  const el = document.getElementById('sync-status');
-  if (!el) return;
+function savePendingComments() {
+  const dump = {};
+  Object.keys(pendingComments).forEach(k => {
+    const p = pendingComments[k];
+    dump[k] = { room: p.room, item: p.item, comment: p.comment, by: p.by, at: p.at, ts: p.ts };
+  });
+  if (Object.keys(dump).length) localStorage.setItem(PENDING_COMMENTS_KEY, JSON.stringify(dump));
+  else localStorage.removeItem(PENDING_COMMENTS_KEY);
+}
+
+function totalQueuedCount() {
+  return outbox.length + Object.keys(pendingComments).length;
+}
+
+function updateReportSyncWarning() {
+  const warnEl = document.getElementById('report-sync-warn');
+  if (!warnEl) return;
+  const q = totalQueuedCount();
   if (!syncEnabled()) {
-    const why = !API_BASE ? 'не задан адрес сервера' : 'нет данных Telegram — откройте через кнопку меню бота';
-    el.textContent = '📴 Локальный режим (данные не уходят в YouGile): ' + why;
-    el.className = 'sync-status';
+    warnEl.style.display = 'block';
+    warnEl.textContent = '⚠️ Приложение открыто в локальном режиме — отчёт содержит только данные этого устройства.';
+  } else if (q > 0 || !syncOnline) {
+    warnEl.style.display = 'block';
+    const extra = lastSyncError === 401
+      ? ' Сессия Telegram устарела — закройте и откройте бота заново.'
+      : (lastSyncError === 403 ? ' Нет доступа к серверу (403).' : '');
+    warnEl.textContent = `⚠️ Нет синхронизации с сервером (не отправлено: ${q}). В отчёте только локальные данные вашего телефона — они могут отличаться от данных коллег.${extra}`;
+  } else {
+    warnEl.style.display = 'none';
+  }
+}
+
+function setSyncStatus() {
+  const bar = document.getElementById('sync-bar');
+  const el = document.getElementById('sync-status');
+  const btn = document.getElementById('sync-now-btn');
+  if (!el || !bar) return;
+
+  if (!syncEnabled()) {
+    const why = !API_BASE ? 'не задан адрес сервера' : 'откройте через кнопку меню бота';
+    el.textContent = '📴 Локальный режим: ' + why;
+    bar.className = 'sync-bar';
+    if (btn) btn.style.display = 'none';
+    updateReportSyncWarning();
     return;
   }
-  const q = outbox.length + Object.keys(pendingComments).length;
-  if (syncOnline && !q) { el.textContent = '🟢 Онлайн: изменения сразу уходят в YouGile'; el.className = 'sync-status ok'; }
-  else { el.textContent = `🟡 Нет связи с сервером. В очереди: ${q} — отправятся автоматически`; el.className = 'sync-status bad'; }
+
+  if (btn) {
+    btn.style.display = 'inline-block';
+    btn.disabled = flushing || pulling;
+    btn.textContent = (flushing || pulling) ? '⏳ ...' : '🔄 Синхр.';
+  }
+
+  const q = totalQueuedCount();
+  if (lastSyncError === 401) {
+    el.textContent = `🔴 Сессия Telegram устарела (401). Закройте и откройте бота заново — очередь (${q}) сохранена на телефоне.`;
+    bar.className = 'sync-bar err';
+  } else if (lastSyncError === 403) {
+    el.textContent = `🔴 Нет доступа к серверу (403). Сообщите администратору, очередь (${q}) сохранена.`;
+    bar.className = 'sync-bar err';
+  } else if (syncOnline && !q) {
+    el.textContent = `🟢 Онлайн · синхронизировано${lastSyncAt ? ' (' + lastSyncAt + ')' : ''}`;
+    bar.className = 'sync-bar ok';
+  } else if (flushing) {
+    el.textContent = `🔄 Отправка накопленных правок: ${q}...`;
+    bar.className = 'sync-bar bad';
+  } else {
+    const reason = lastSyncError === 'timeout' ? 'сервер не отвечает' : 'нет связи с сервером';
+    el.textContent = `🟡 Офлайн (${reason}) · в очереди: ${q} — сохранено на телефоне`;
+    bar.className = 'sync-bar bad';
+  }
+  updateReportSyncWarning();
 }
 
 async function api(path, opts = {}) {
-  const res = await fetch(API_BASE + path, { ...opts, headers: { 'Content-Type': 'application/json', 'X-Init-Data': tg.initData, 'ngrok-skip-browser-warning': '1' } });
-  if (!res.ok) { const e = new Error('HTTP ' + res.status); e.status = res.status; throw e; }
-  return res.json();
+  const ctrl = new AbortController();
+  const tid = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const res = await fetch(API_BASE + path, {
+      ...opts,
+      signal: ctrl.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Init-Data': tg.initData,
+        'ngrok-skip-browser-warning': '1'
+      }
+    });
+    if (!res.ok) {
+      const e = new Error('HTTP ' + res.status);
+      e.status = res.status;
+      throw e;
+    }
+    return await res.json();
+  } catch (e) {
+    if (e && e.name === 'AbortError') {
+      const te = new Error('Timeout');
+      te.isTimeout = true;
+      throw te;
+    }
+    throw e;
+  } finally {
+    clearTimeout(tid);
+  }
+}
+
+function enqueueEvent(ev) {
+  ev.eid = ev.eid || makeEventId();
+  ev.ts = ev.ts || Date.now();
+  ev.at = ev.at || nowStamp();
+  ev.by = ev.by || getOperatorName();
+
+  // Для комментария по тому же прибору заменяем только старый неотправленный комментарий,
+  // а done / locked / inWork храним строго в хронологическом порядке.
+  if (ev.item != null && 'comment' in ev && !('done' in ev)) {
+    const idx = outbox.findIndex(x => x.room === ev.room && x.item === ev.item && 'comment' in x && !('done' in x));
+    if (idx !== -1) {
+      outbox[idx] = ev;
+    } else {
+      outbox.push(ev);
+    }
+  } else {
+    outbox.push(ev);
+  }
+  saveOutbox();
 }
 
 function pushEvent(ev) {
+  // Кладём в очередь всегда (если настроен API_BASE), даже если сейчас офлайн
   if (!syncEnabled()) return;
-  ev.by = getOperatorName();
-  const field = ['done', 'comment', 'locked', 'inWork'].find(f => f in ev);
-  ev._k = ev.room + '|' + (ev.item == null ? 'room' : ev.item) + '|' + field;
-  outbox = outbox.filter(e => e._k !== ev._k);   // последнее действие по тому же полю заменяет прежнее
-  outbox.push(ev);
-  saveOutbox();
+  enqueueEvent(ev);
   setSyncStatus();
   flushOutbox();
 }
 
 async function flushOutbox() {
   if (flushing || !syncEnabled()) return;
+  if (!outbox.length) return;
   flushing = true;
+  setSyncStatus();
   try {
     while (outbox.length) {
-      const ev = outbox[0];
+      const batch = outbox.slice(0, BATCH_SIZE);
+      const sentIds = new Set(batch.map(x => x.eid));
       try {
-        await api('/api/event', { method: 'POST', body: JSON.stringify(ev) });
+        await api('/api/events', { method: 'POST', body: JSON.stringify({ events: batch }) });
+        outbox = outbox.filter(x => !sentIds.has(x.eid));
+        saveOutbox();
       } catch (e) {
-        if (e.status !== 400) throw e;            // 400 = событие некорректно, выбрасываем
+        // Обратная совместимость со старым pnr_sync.py, где нет /api/events
+        if (e.status === 404 || e.status === 405) {
+          for (const ev of batch) {
+            try {
+              await api('/api/event', { method: 'POST', body: JSON.stringify(ev) });
+            } catch (e1) {
+              if (e1.status !== 400) throw e1;
+            }
+            outbox = outbox.filter(x => x.eid !== ev.eid);
+            saveOutbox();
+          }
+        } else {
+          throw e;
+        }
       }
-      outbox = outbox.filter(x => x !== ev);
-      saveOutbox();
     }
     syncOnline = true;
-  } catch (e) { syncOnline = false; }
-  flushing = false;
-  setSyncStatus();
+    lastSyncError = null;
+    lastSyncAt = nowHHMM();
+  } catch (e) {
+    syncOnline = false;
+    if (e && (e.status === 401 || e.status === 403)) lastSyncError = e.status;
+    else if (e && e.isTimeout) lastSyncError = 'timeout';
+    else lastSyncError = 'network';
+  } finally {
+    flushing = false;
+    setSyncStatus();
+  }
 }
 
-function scheduleCommentPush(roomId, iIdx, text) {
+function scheduleCommentPush(roomId, iIdx, text, user, stamp) {
   if (!syncEnabled()) return;
   const k = roomId + '|' + iIdx;
-  if (pendingComments[k]) clearTimeout(pendingComments[k].t);
-  pendingComments[k] = { roomId, iIdx, text, t: setTimeout(() => sendPendingComment(k), 1200) };
+  if (pendingComments[k] && pendingComments[k].t) clearTimeout(pendingComments[k].t);
+  pendingComments[k] = {
+    room: roomId,
+    item: iIdx,
+    comment: text,
+    by: user,
+    at: stamp,
+    ts: Date.now(),
+    t: setTimeout(() => sendPendingComment(k), COMMENT_DEBOUNCE_MS)
+  };
+  savePendingComments();
   setSyncStatus();
 }
 
-function sendPendingComment(k) {
+function sendPendingComment(k, triggerFlush = true) {
   const p = pendingComments[k];
   if (!p) return;
+  if (p.t) clearTimeout(p.t);
   delete pendingComments[k];
-  pushEvent({ room: p.roomId, item: p.iIdx, comment: p.text });
+  savePendingComments();
+  enqueueEvent({
+    room: p.room,
+    item: p.item,
+    comment: p.comment,
+    by: p.by,
+    at: p.at,
+    ts: p.ts
+  });
+  setSyncStatus();
+  if (triggerFlush) flushOutbox();
+}
+
+function flushAllPendingComments(triggerFlush = true) {
+  const keys = Object.keys(pendingComments);
+  if (!keys.length) return;
+  keys.forEach(k => sendPendingComment(k, false));
+  if (triggerFlush) flushOutbox();
 }
 
 function refreshViews() {
-  if (document.getElementById('list-view').style.display !== 'none') renderList();
-  else if (document.getElementById('detail-view').style.display !== 'none') {
+  if (document.getElementById('list-view').style.display !== 'none') {
+    renderList();
+  } else if (document.getElementById('detail-view').style.display !== 'none') {
     const a = document.activeElement;
     if (!(a && a.classList && a.classList.contains('comment-input'))) renderDetail();
+  } else if (document.getElementById('report-view').style.display !== 'none') {
+    document.getElementById('report-text').value = buildReportSummary();
+    updateReportSyncWarning();
   }
 }
 
 async function pullState() {
-  if (!syncEnabled() || flushing || outbox.length || Object.keys(pendingComments).length) return;
+  if (!syncEnabled() || flushing || pulling || outbox.length || Object.keys(pendingComments).length) return;
+  pulling = true;
+  setSyncStatus();
   try {
     const data = await api('/api/state');
-    if (Array.isArray(data.rooms) && data.rooms.length) { rooms = data.rooms; save(); refreshViews(); }
+    // Ещё раз проверяем, что за время запроса пользователь ничего не накликал
+    if (!outbox.length && !Object.keys(pendingComments).length && Array.isArray(data.rooms) && data.rooms.length) {
+      rooms = data.rooms;
+      save();
+      refreshViews();
+    }
     syncOnline = true;
-  } catch (e) { syncOnline = false; }
-  setSyncStatus();
+    lastSyncError = null;
+    lastSyncAt = nowHHMM();
+  } catch (e) {
+    syncOnline = false;
+    if (e && (e.status === 401 || e.status === 403)) lastSyncError = e.status;
+    else if (e && e.isTimeout) lastSyncError = 'timeout';
+    else lastSyncError = 'network';
+  } finally {
+    pulling = false;
+    setSyncStatus();
+  }
+}
+
+async function syncCycle() {
+  if (!syncEnabled()) return;
+  await flushOutbox();
+  if (!outbox.length && !Object.keys(pendingComments).length) {
+    await pullState();
+  }
+}
+
+function manualSync() {
+  flushAllPendingComments(false);
+  syncCycle();
 }
 
 function startSync() {
   setSyncStatus();
   if (!syncEnabled()) return;
-  const tick = () => flushOutbox().then(pullState);
-  tick();
-  setInterval(tick, 10000);
-  window.addEventListener('online', tick);
+  syncCycle();
+  setInterval(syncCycle, 10000);
+  window.addEventListener('online', syncCycle);
+  window.addEventListener('pagehide', () => flushAllPendingComments(true));
+  window.addEventListener('beforeunload', () => flushAllPendingComments(false));
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) Object.keys(pendingComments).forEach(sendPendingComment); else tick();
+    if (document.hidden) flushAllPendingComments(true);
+    else syncCycle();
   });
 }
 
@@ -419,8 +669,8 @@ function renderList() {
   rooms.forEach((r, idx) => {
     const doneItems = r.items.filter(i => i.done).length;
     const total = r.items.length;
-    const isComplete = !r.locked && doneItems === total;
-    const pct = Math.round((doneItems / total) * 100);
+    const isComplete = !r.locked && total > 0 && doneItems === total;
+    const pct = total > 0 ? Math.round((doneItems / total) * 100) : 0;
     const notesCount = r.items.filter(i => i.comment && i.comment.trim()).length;
 
     if (r.locked) lockCount++;
@@ -475,7 +725,7 @@ function openRoom(idx) {
 function renderDetail() {
   const r = rooms[currentIdx];
   const doneItems = r.items.filter(i => i.done).length;
-  const isComplete = !r.locked && doneItems === r.items.length;
+  const isComplete = !r.locked && r.items.length > 0 && doneItems === r.items.length;
   document.getElementById('detail-title').textContent = (isComplete ? '🔥 ' : '') + r.id;
 
   const metaEl = document.getElementById('detail-meta');
@@ -516,6 +766,7 @@ function renderDetail() {
     input.placeholder = 'Комментарий (сломано, не смонтировано, нет связи...)';
     input.value = item.comment || '';
     input.oninput = (e) => updateComment(iIdx, e.target.value);
+    input.onblur = () => sendPendingComment(r.id + '|' + iIdx, true);
 
     card.appendChild(top);
     card.appendChild(input);
@@ -534,7 +785,7 @@ function toggleItem(iIdx) {
   r.lastBy = user;
   r.lastAt = stamp;
   save();
-  pushEvent({ room: r.id, item: iIdx, done: r.items[iIdx].done });
+  pushEvent({ room: r.id, item: iIdx, done: r.items[iIdx].done, by: user, at: stamp });
   renderDetail();
 }
 
@@ -548,7 +799,7 @@ function updateComment(iIdx, val) {
   r.lastBy = user;
   r.lastAt = stamp;
   save();
-  scheduleCommentPush(r.id, iIdx, r.items[iIdx].comment);
+  scheduleCommentPush(r.id, iIdx, r.items[iIdx].comment, user, stamp);
   document.getElementById('detail-meta').textContent = `Последнее изменение: ${user} в ${stamp}`;
 }
 
@@ -561,7 +812,7 @@ function toggleLock() {
   r.lastBy = user;
   r.lastAt = stamp;
   save();
-  pushEvent({ room: r.id, locked: r.locked });
+  pushEvent({ room: r.id, locked: r.locked, by: user, at: stamp });
   renderDetail();
 }
 
@@ -574,11 +825,12 @@ function toggleWork() {
   r.lastBy = user;
   r.lastAt = stamp;
   save();
-  pushEvent({ room: r.id, inWork: r.inWork });
+  pushEvent({ room: r.id, inWork: r.inWork, by: user, at: stamp });
   renderDetail();
 }
 
 function showList() {
+  flushAllPendingComments(true);
   document.getElementById('detail-view').style.display = 'none';
   document.getElementById('report-view').style.display = 'none';
   document.getElementById('list-view').style.display = 'block';
@@ -598,7 +850,7 @@ function buildReportSummary() {
   rooms.forEach(r => {
     const doneItems = r.items.filter(i => i.done).length;
     const total = r.items.length;
-    const pct = Math.round((doneItems / total) * 100);
+    const pct = total > 0 ? Math.round((doneItems / total) * 100) : 0;
     const who = r.lastBy ? ` [${r.lastBy}, ${r.lastAt}]` : '';
 
     const roomNotes = r.items.filter(i => i.comment && i.comment.trim());
@@ -609,7 +861,7 @@ function buildReportSummary() {
 
     if (r.locked) {
       lockedList.push(`${r.id}${who}`);
-    } else if (doneItems === total) {
+    } else if (total > 0 && doneItems === total) {
       doneList.push(`${r.id}${who}`);
     } else if (doneItems > 0 || r.inWork) {
       inWorkList.push(`${r.id} — ${pct}% (${doneItems}/${total})${who}`);
@@ -636,12 +888,15 @@ function buildReportSummary() {
 }
 
 function openReport() {
+  flushAllPendingComments(false);
   document.getElementById('list-view').style.display = 'none';
   document.getElementById('detail-view').style.display = 'none';
   document.getElementById('report-view').style.display = 'block';
   document.getElementById('report-status').textContent = '';
   window.scrollTo(0, 0);
   document.getElementById('report-text').value = buildReportSummary();
+  updateReportSyncWarning();
+  syncCycle();
 }
 
 function copyReport() {
@@ -753,13 +1008,13 @@ function downloadExcel() {
     rooms.forEach((r, idx) => {
       const doneItems = r.items.filter(x => x.done).length;
       const total = r.items.length;
-      const pct = r.locked ? "0%" : Math.round((doneItems / total) * 100) + "%";
-      const status = r.locked ? "Нет доступа" : (doneItems === total ? "ПНР выполнены" : ((doneItems > 0 || r.inWork) ? "В работе" : "Не начато"));
+      const pct = r.locked ? "0%" : (total > 0 ? Math.round((doneItems / total) * 100) : 0) + "%";
+      const status = r.locked ? "Нет доступа" : (total > 0 && doneItems === total ? "ПНР выполнены" : ((doneItems > 0 || r.inWork) ? "В работе" : "Не начато"));
       const commentsSummary = r.items.filter(x => x.comment && x.comment.trim()).map(x => `${getBaseEquipName(x.name)}: ${x.comment.trim()}`).join("; ");
 
       let statusStyle = styleBase;
       if (r.locked) statusStyle = styleRed;
-      else if (doneItems === total) statusStyle = styleGreen;
+      else if (total > 0 && doneItems === total) statusStyle = styleGreen;
       else if (commentsSummary) statusStyle = styleYellow;
 
       const rowCells = [
