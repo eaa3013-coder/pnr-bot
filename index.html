@@ -51,6 +51,9 @@
   .report-box { width: 100%; min-height: 200px; background: var(--card); color: var(--text); padding: 12px; border-radius: 10px; font-size: 13px; line-height: 1.45; font-family: inherit; border: 1px solid rgba(128,128,128,0.25); margin-bottom: 12px; resize: vertical; }
   .btn-stack { display: flex; flex-direction: column; gap: 8px; }
   .hint-note { font-size: 12px; color: var(--hint); margin-top: 8px; line-height: 1.4; }
+  .sync-status { font-size: 12px; color: var(--hint); margin: -4px 0 10px; }
+  .sync-status.ok { color: #38a169; }
+  .sync-status.bad { color: #d69e2e; }
   .status-msg { font-size: 13px; font-weight: 600; color: #38a169; margin-top: 8px; text-align: center; }
 </style>
 </head>
@@ -62,6 +65,7 @@
     <span>Исполнитель: <strong id="current-user-label">Не указан</strong></span>
     <button type="button" onclick="changeUserName()">✏️ Изменить ФИО</button>
   </div>
+  <div class="sync-status" id="sync-status"></div>
   <div class="stats">
     <div class="stat-box"><div class="stat-num" id="st-done">0</div><div class="stat-lbl">🔥 Выполнено</div></div>
     <div class="stat-box"><div class="stat-num" id="st-part">0</div><div class="stat-lbl">⏳ В работе</div></div>
@@ -80,6 +84,7 @@
   </div>
   <div id="detail-meta" style="font-size:12px;color:var(--hint);margin-bottom:10px;"></div>
   <button type="button" class="lock-toggle" id="lock-btn" onclick="toggleLock()"></button>
+  <button type="button" class="lock-toggle" id="work-btn" onclick="toggleWork()"></button>
   <div id="items-container"></div>
 </div>
 
@@ -205,6 +210,7 @@ function makeDefaultRooms() {
     id: r.id,
     sec: r.sec,
     locked: false,
+    inWork: false,
     lastBy: '',
     lastAt: '',
     items: mkItems(r.items)
@@ -217,7 +223,8 @@ function encodeStateToHash(roomsArr) {
       r.locked ? 1 : 0,
       r.lastBy || '',
       r.lastAt || '',
-      r.items.map(it => [it.done ? 1 : 0, it.comment || '', it.by || '', it.at || ''])
+      r.items.map(it => [it.done ? 1 : 0, it.comment || '', it.by || '', it.at || '']),
+      r.inWork ? 1 : 0
     ]);
     const json = JSON.stringify({ u: getOperatorName(), d: compact });
     const bytes = new TextEncoder().encode(json);
@@ -248,6 +255,7 @@ function decodeStateFromHash() {
       base[rIdx].locked = !!rData[0];
       base[rIdx].lastBy = rData[1] || '';
       base[rIdx].lastAt = rData[2] || '';
+      base[rIdx].inWork = !!rData[4];
       if (Array.isArray(rData[3])) {
         rData[3].forEach((itData, iIdx) => {
           if (!base[rIdx].items[iIdx]) return;
@@ -279,6 +287,110 @@ function save() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(rooms));
 }
 
+// ===== Синхронизация с сервером (мост в YouGile) =====
+// Адрес моста (туннель на ПК с ботом). Пусто = только локальный режим, как раньше.
+const API_BASE = '';
+const OUTBOX_KEY = 'pnr_outbox_v1';
+let outbox = [];
+try { outbox = JSON.parse(localStorage.getItem(OUTBOX_KEY)) || []; } catch (e) { outbox = []; }
+let syncOnline = false, flushing = false;
+const pendingComments = {};
+
+function syncEnabled() { return !!(API_BASE && tg && tg.initData); }
+function saveOutbox() { localStorage.setItem(OUTBOX_KEY, JSON.stringify(outbox)); }
+
+function setSyncStatus() {
+  const el = document.getElementById('sync-status');
+  if (!el) return;
+  if (!syncEnabled()) { el.textContent = '📴 Локальный режим (данные не уходят в YouGile)'; el.className = 'sync-status'; return; }
+  const q = outbox.length + Object.keys(pendingComments).length;
+  if (syncOnline && !q) { el.textContent = '🟢 Онлайн: изменения сразу уходят в YouGile'; el.className = 'sync-status ok'; }
+  else { el.textContent = `🟡 Нет связи с сервером. В очереди: ${q} — отправятся автоматически`; el.className = 'sync-status bad'; }
+}
+
+async function api(path, opts = {}) {
+  const res = await fetch(API_BASE + path, { ...opts, headers: { 'Content-Type': 'application/json', 'X-Init-Data': tg.initData } });
+  if (!res.ok) { const e = new Error('HTTP ' + res.status); e.status = res.status; throw e; }
+  return res.json();
+}
+
+function pushEvent(ev) {
+  if (!syncEnabled()) return;
+  ev.by = getOperatorName();
+  const field = ['done', 'comment', 'locked', 'inWork'].find(f => f in ev);
+  ev._k = ev.room + '|' + (ev.item == null ? 'room' : ev.item) + '|' + field;
+  outbox = outbox.filter(e => e._k !== ev._k);   // последнее действие по тому же полю заменяет прежнее
+  outbox.push(ev);
+  saveOutbox();
+  setSyncStatus();
+  flushOutbox();
+}
+
+async function flushOutbox() {
+  if (flushing || !syncEnabled()) return;
+  flushing = true;
+  try {
+    while (outbox.length) {
+      const ev = outbox[0];
+      try {
+        await api('/api/event', { method: 'POST', body: JSON.stringify(ev) });
+      } catch (e) {
+        if (e.status !== 400) throw e;            // 400 = событие некорректно, выбрасываем
+      }
+      outbox = outbox.filter(x => x !== ev);
+      saveOutbox();
+    }
+    syncOnline = true;
+  } catch (e) { syncOnline = false; }
+  flushing = false;
+  setSyncStatus();
+}
+
+function scheduleCommentPush(roomId, iIdx, text) {
+  if (!syncEnabled()) return;
+  const k = roomId + '|' + iIdx;
+  if (pendingComments[k]) clearTimeout(pendingComments[k].t);
+  pendingComments[k] = { roomId, iIdx, text, t: setTimeout(() => sendPendingComment(k), 1200) };
+  setSyncStatus();
+}
+
+function sendPendingComment(k) {
+  const p = pendingComments[k];
+  if (!p) return;
+  delete pendingComments[k];
+  pushEvent({ room: p.roomId, item: p.iIdx, comment: p.text });
+}
+
+function refreshViews() {
+  if (document.getElementById('list-view').style.display !== 'none') renderList();
+  else if (document.getElementById('detail-view').style.display !== 'none') {
+    const a = document.activeElement;
+    if (!(a && a.classList && a.classList.contains('comment-input'))) renderDetail();
+  }
+}
+
+async function pullState() {
+  if (!syncEnabled() || flushing || outbox.length || Object.keys(pendingComments).length) return;
+  try {
+    const data = await api('/api/state');
+    if (Array.isArray(data.rooms) && data.rooms.length) { rooms = data.rooms; save(); refreshViews(); }
+    syncOnline = true;
+  } catch (e) { syncOnline = false; }
+  setSyncStatus();
+}
+
+function startSync() {
+  setSyncStatus();
+  if (!syncEnabled()) return;
+  const tick = () => flushOutbox().then(pullState);
+  tick();
+  setInterval(tick, 10000);
+  window.addEventListener('online', tick);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) Object.keys(pendingComments).forEach(sendPendingComment); else tick();
+  });
+}
+
 function escapeHtml(str) {
   return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
@@ -308,7 +420,7 @@ function renderList() {
 
     if (r.locked) lockCount++;
     else if (isComplete) doneCount++;
-    else if (doneItems > 0) partCount++;
+    else if (doneItems > 0 || r.inWork) partCount++;
 
     if (r.sec !== lastSec) {
       const h = document.createElement('div');
@@ -325,7 +437,7 @@ function renderList() {
     const fire = isComplete ? '🔥 ' : (r.locked ? '🔒 ' : '');
     const badgeClass = isComplete ? 'badge done' : (r.locked ? 'badge locked' : 'badge');
     const badgeText = r.locked ? 'Нет доступа' : `${pct}% (${doneItems}/${total})`;
-    const subText = isComplete ? 'ПНР выполнены (100%)' : (r.locked ? 'Доступ закрыт' : (doneItems === 0 ? 'Не начато (0%)' : `Осталось позиций: ${total - doneItems}`));
+    const subText = isComplete ? 'ПНР выполнены (100%)' : (r.locked ? 'Доступ закрыт' : (doneItems === 0 ? (r.inWork ? 'В работе (взято)' : 'Не начато (0%)') : `Осталось позиций: ${total - doneItems}`));
     const metaHtml = r.lastBy ? `<div class="room-meta">Изм.: ${escapeHtml(r.lastBy)} (${escapeHtml(r.lastAt)})</div>` : '';
     const noteHtml = notesCount > 0 ? `<div class="room-note-badge">💬 Комментариев: ${notesCount}</div>` : '';
 
@@ -366,6 +478,9 @@ function renderDetail() {
 
   const lockBtn = document.getElementById('lock-btn');
   lockBtn.textContent = r.locked ? '🔓 Открыть доступ в помещение' : '🔒 Отметить: Нет доступа в помещение';
+  const workBtn = document.getElementById('work-btn');
+  workBtn.textContent = r.inWork ? '⏹ Снять отметку «в работе»' : '▶️ Взять помещение в работу';
+  workBtn.style.display = isComplete ? 'none' : 'block';
 
   const container = document.getElementById('items-container');
   container.innerHTML = '';
@@ -414,6 +529,7 @@ function toggleItem(iIdx) {
   r.lastBy = user;
   r.lastAt = stamp;
   save();
+  pushEvent({ room: r.id, item: iIdx, done: r.items[iIdx].done });
   renderDetail();
 }
 
@@ -427,6 +543,7 @@ function updateComment(iIdx, val) {
   r.lastBy = user;
   r.lastAt = stamp;
   save();
+  scheduleCommentPush(r.id, iIdx, r.items[iIdx].comment);
   document.getElementById('detail-meta').textContent = `Последнее изменение: ${user} в ${stamp}`;
 }
 
@@ -435,9 +552,24 @@ function toggleLock() {
   const stamp = nowStamp();
   const r = rooms[currentIdx];
   r.locked = !r.locked;
+  if (r.locked) r.inWork = false;
   r.lastBy = user;
   r.lastAt = stamp;
   save();
+  pushEvent({ room: r.id, locked: r.locked });
+  renderDetail();
+}
+
+function toggleWork() {
+  const user = getOperatorName();
+  const stamp = nowStamp();
+  const r = rooms[currentIdx];
+  r.inWork = !r.inWork;
+  if (r.inWork) r.locked = false;
+  r.lastBy = user;
+  r.lastAt = stamp;
+  save();
+  pushEvent({ room: r.id, inWork: r.inWork });
   renderDetail();
 }
 
@@ -474,7 +606,7 @@ function buildReportSummary() {
       lockedList.push(`${r.id}${who}`);
     } else if (doneItems === total) {
       doneList.push(`${r.id}${who}`);
-    } else if (doneItems > 0) {
+    } else if (doneItems > 0 || r.inWork) {
       inWorkList.push(`${r.id} — ${pct}% (${doneItems}/${total})${who}`);
     } else {
       notStartedList.push(r.id);
@@ -617,7 +749,7 @@ function downloadExcel() {
       const doneItems = r.items.filter(x => x.done).length;
       const total = r.items.length;
       const pct = r.locked ? "0%" : Math.round((doneItems / total) * 100) + "%";
-      const status = r.locked ? "Нет доступа" : (doneItems === total ? "ПНР выполнены" : (doneItems > 0 ? "В работе" : "Не начато"));
+      const status = r.locked ? "Нет доступа" : (doneItems === total ? "ПНР выполнены" : ((doneItems > 0 || r.inWork) ? "В работе" : "Не начато"));
       const commentsSummary = r.items.filter(x => x.comment && x.comment.trim()).map(x => `${getBaseEquipName(x.name)}: ${x.comment.trim()}`).join("; ");
 
       let statusStyle = styleBase;
@@ -714,6 +846,7 @@ function downloadExcel() {
 }
 
 renderList();
+startSync();
 
 if (importedFromUrl) {
   openReport();
